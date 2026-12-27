@@ -11,6 +11,8 @@ import {
   makeSunTexture,
   makeCloudTexture,
   makeParticleDotTexture,
+  makeStorefrontTexture,
+  makeMoonTexture,
 } from './textures.js'
 
 export const CITY = {
@@ -36,7 +38,7 @@ const LANDMARKS = {
   '-2,-1': { h: 76, sign: 'ROXXON', sub: 'POWERING THE CITY', accent: '#ffd23f', accent2: '#ff7a3d' },
   '2,-1': { h: 68, sign: 'WEB\nFM 89.9', sub: 'THE SOUND OF THE CITY', accent: '#54e6ff', accent2: '#ff2a3d' },
   '1,2': { h: 52, sign: 'BUGLE\nNEWS', sub: '', accent: '#ff3b4f', accent2: '#ffd23f' },
-  '-3,0': { h: 58, sign: 'EMPIRE\nSTATE', sub: '', accent: '#ffd23f', accent2: '#ff8a3d' },
+  '-3,0': { h: 104, sign: 'EMPIRE\nSTATE', sub: '', accent: '#ffd23f', accent2: '#ff8a3d' },
   '0,1': { h: 72, sign: 'NEON\nARCADE', sub: 'PLAY ALL NIGHT', accent: '#ff5ad8', accent2: '#54e6ff' },
 }
 
@@ -255,10 +257,11 @@ export function buildCity(scene) {
     }
     colliders.push(box)
     b.boxes.push(box)
-    // anchors along roof edges
-    const inset = 0.35
-    const ax = halfX - inset
-    const az = halfZ - inset
+    // Swing anchors sit just outside the roof edge / wall corner so the arc
+    // below an anchor clears the facade instead of clipping into it.
+    const out = 0.6
+    const ax = halfX + out
+    const az = halfZ + out
     const corners = [
       [-ax, -az],
       [ax, -az],
@@ -271,10 +274,32 @@ export function buildCity(scene) {
     ]
     for (const [ox, oz] of corners) {
       anchors.push({
-        pos: new THREE.Vector3(b.x + ox, y1 - 0.35, b.z + oz),
+        pos: new THREE.Vector3(b.x + ox, y1 - 0.2, b.z + oz),
         building: b,
         top: y1,
       })
+    }
+    // Facade anchors at several heights so street-level swinging always
+    // has something to latch onto between the towers.
+    const tall = h
+    if (tall > 22) {
+      for (const frac of [0.46, 0.66, 0.85]) {
+        const ay = y0 + tall * frac
+        if (ay < 13) continue
+        for (const [ox, oz] of [
+          [-ax, -az],
+          [ax, -az],
+          [ax, az],
+          [-ax, az],
+        ]) {
+          anchors.push({
+            pos: new THREE.Vector3(b.x + ox, ay, b.z + oz),
+            building: b,
+            top: y1,
+            facade: true,
+          })
+        }
+      }
     }
     return box
   }
@@ -466,10 +491,12 @@ export function buildCity(scene) {
         const podium = addBox(b, halfX, halfZ, 0, h1, b.palIndex)
         topBox = addBox(b, halfX * factor, halfZ * factor, h1, height, (b.palIndex + 3) % facadeMats.length)
         b.podiumBox = podium
+        b.baseBox = podium
         b.roofHalfX = halfX * factor
         b.roofHalfZ = halfZ * factor
       } else {
         topBox = addBox(b, halfX, halfZ, 0, height, b.palIndex)
+        b.baseBox = topBox
         b.roofHalfX = halfX
         b.roofHalfZ = halfZ
       }
@@ -488,6 +515,84 @@ export function buildCity(scene) {
       buildings.push(b)
       buildingByKey.set(key, b)
     }
+  }
+
+  /* ---------------- street-level storefront strips ---------------- */
+  {
+    const storeTex = makeStorefrontTexture()
+    const quads = []
+    const pushQuad = (p0, p1, p2, p3, uMax) => {
+      const positions = new Float32Array([...p0, ...p1, ...p2, ...p0, ...p2, ...p3])
+      const uvs = new Float32Array([0, 0, uMax, 0, uMax, 1, 0, 0, uMax, 1, 0, 1])
+      const g = new THREE.BufferGeometry()
+      g.setAttribute('position', new THREE.BufferAttribute(positions, 3))
+      g.setAttribute('uv', new THREE.BufferAttribute(uvs, 2))
+      quads.push(g)
+    }
+    for (const b of buildings) {
+      const box = b.baseBox
+      if (!box) continue
+      const y0 = 0.12
+      const y1 = 4.5
+      const off = 0.08
+      const minX = box.minX - off
+      const maxX = box.maxX + off
+      const minZ = box.minZ - off
+      const maxZ = box.maxZ + off
+      const w = maxX - minX
+      const d = maxZ - minZ
+      pushQuad([minX, y0, maxZ], [maxX, y0, maxZ], [maxX, y1, maxZ], [minX, y1, maxZ], w / 9)
+      pushQuad([maxX, y0, minZ], [minX, y0, minZ], [minX, y1, minZ], [maxX, y1, minZ], w / 9)
+      pushQuad([maxX, y0, maxZ], [maxX, y0, minZ], [maxX, y1, minZ], [maxX, y1, maxZ], d / 9)
+      pushQuad([minX, y0, minZ], [minX, y0, maxZ], [minX, y1, maxZ], [minX, y1, minZ], d / 9)
+    }
+    const storeMat = new THREE.MeshBasicMaterial({ map: storeTex, color: 0xc9cddb })
+    addMerged(root, quads, storeMat, { castShadow: false, receiveShadow: false, name: 'storefronts' })
+  }
+
+  /* ---------------- landmark crowns & spires ---------------- */
+  const crownDark = []
+  const crownAccent = new Map()
+  const addCrown = (b, lm) => {
+    const top = b.height
+    const rhx = b.roofHalfX
+    const rhz = b.roofHalfZ
+    const cx = b.x
+    const cz = b.z
+    const box = (w, h, d, y) => baked(new THREE.BoxGeometry(w, h, d), makeMat(cx, y, cz))
+    // stepped art-deco tiers
+    crownDark.push(box(rhx * 2 * 1.02, 2.0, rhz * 2 * 1.02, top + 1.0))
+    crownDark.push(box(rhx * 2 * 0.74, 2.8, rhz * 2 * 0.74, top + 3.4))
+    crownDark.push(box(rhx * 2 * 0.46, 3.4, rhz * 2 * 0.46, top + 6.5))
+    crownDark.push(box(rhx * 2 * 0.24, 3.6, rhz * 2 * 0.24, top + 10.0))
+    crownDark.push(baked(new THREE.CylinderGeometry(0.12, 0.8, 14, 6), makeMat(cx, top + 18.8, cz)))
+    // glowing LED bands & fins in the landmark's accent colour
+    const hex = new THREE.Color(lm.accent).getHex()
+    if (!crownAccent.has(hex)) crownAccent.set(hex, [])
+    const acc = crownAccent.get(hex)
+    acc.push(box(rhx * 2 * 1.045, 0.34, rhz * 2 * 1.045, top + 2.02))
+    acc.push(box(rhx * 2 * 0.765, 0.3, rhz * 2 * 0.765, top + 4.82))
+    acc.push(box(rhx * 2 * 0.485, 0.3, rhz * 2 * 0.485, top + 8.22))
+    for (const [sx, sz] of [
+      [-1, -1],
+      [1, -1],
+      [1, 1],
+      [-1, 1],
+    ]) {
+      acc.push(baked(new THREE.BoxGeometry(0.26, 4.2, 0.26), makeMat(cx + sx * rhx * 0.37, top + 5.8, cz + sz * rhz * 0.37)))
+    }
+    addGlow(root, glowTex, new THREE.Color(lm.accent), new THREE.Vector3(cx, top + 25.9, cz), 5.5, 0.85)
+  }
+  for (const b of buildings) {
+    const lm = LANDMARKS[b.key]
+    if (lm) addCrown(b, lm)
+  }
+  addMerged(root, crownDark, DARK_METAL, { castShadow: false, name: 'crowns' })
+  for (const [hex, geos] of crownAccent) {
+    addMerged(root, geos, new THREE.MeshBasicMaterial({ color: hex, toneMapped: false }), {
+      castShadow: false,
+      receiveShadow: false,
+    })
   }
 
   /* ---------------- flush batched building geometry ---------------- */
@@ -547,6 +652,63 @@ export function buildCity(scene) {
     addGlow(root, glowTex, new THREE.Color(s.accent), new THREE.Vector3(b.x + 1.2, y, box.maxZ + 1.0), w * 1.4, 0.16)
   }
 
+  /* ---------------- vertical blade signs ---------------- */
+  {
+    const BLADE_SIGNS = [
+      { key: '0,2', title: 'NEON\nARCADE', accent: '#ff5ad8', accent2: '#54e6ff', side: 'z', dir: 1, u: -0.35 },
+      { key: '-1,1', title: 'PIZZA', accent: '#ff7a3d', accent2: '#ffd23f', side: 'z', dir: 1, u: 0.34 },
+      { key: '1,1', title: 'HOTEL', accent: '#c77dff', accent2: '#54e6ff', side: 'x', dir: -1, u: 0.3 },
+      { key: '1,-2', title: 'DINER', accent: '#5bf0a5', accent2: '#ffd23f', side: 'z', dir: -1, u: 0.32 },
+      { key: '2,2', title: 'CAFE', accent: '#ffd23f', accent2: '#ff5ad8', side: 'x', dir: -1, u: -0.3 },
+    ]
+    const frames = []
+    for (const s of BLADE_SIGNS) {
+      const b = buildingByKey.get(s.key)
+      if (!b) continue
+      const box = b.baseBox || b.topBox
+      const w = 2.5
+      const h = 11
+      const y = THREE.MathUtils.clamp(b.height * 0.44, 13.5, Math.max(14, b.height - h / 2 - 5))
+      const tex = makeBillboardTexture({ title: s.title, subtitle: '', accent: s.accent, accent2: s.accent2, vertical: true })
+      const mat = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false })
+      let cx
+      let cz
+      if (s.side === 'z') {
+        const wallZ = s.dir > 0 ? box.maxZ : box.minZ
+        cx = b.x + s.u * ((box.maxX - box.minX) / 2)
+        cz = wallZ + s.dir * (0.45 + w / 2)
+        const p1 = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat)
+        p1.rotation.y = -Math.PI / 2
+        p1.position.set(cx - 0.1, y, cz)
+        const p2 = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat)
+        p2.rotation.y = Math.PI / 2
+        p2.position.set(cx + 0.1, y, cz)
+        root.add(p1, p2)
+        frames.push(baked(new THREE.BoxGeometry(0.18, h + 0.5, w + 0.5), makeMat(cx, y, cz)))
+        for (const dy of [-h * 0.32, h * 0.32]) {
+          frames.push(baked(new THREE.BoxGeometry(0.14, 0.16, 0.9), makeMat(cx, y + dy, wallZ + s.dir * 0.3)))
+        }
+        addGlow(root, glowTex, new THREE.Color(s.accent), new THREE.Vector3(cx, y, cz), 8.5, 0.13)
+      } else {
+        const wallX = s.dir > 0 ? box.maxX : box.minX
+        cz = b.z + s.u * ((box.maxZ - box.minZ) / 2)
+        cx = wallX + s.dir * (0.45 + w / 2)
+        const p1 = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat)
+        p1.position.set(cx, y, cz + 0.1)
+        const p2 = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat)
+        p2.rotation.y = Math.PI
+        p2.position.set(cx, y, cz - 0.1)
+        root.add(p1, p2)
+        frames.push(baked(new THREE.BoxGeometry(w + 0.5, h + 0.5, 0.18), makeMat(cx, y, cz)))
+        for (const dy of [-h * 0.32, h * 0.32]) {
+          frames.push(baked(new THREE.BoxGeometry(0.9, 0.16, 0.14), makeMat(wallX + s.dir * 0.3, y + dy, cz)))
+        }
+        addGlow(root, glowTex, new THREE.Color(s.accent), new THREE.Vector3(cx, y, cz), 8.5, 0.13)
+      }
+    }
+    addMerged(root, frames, DARK_METAL, { castShadow: false })
+  }
+
   /* ---------------- central park ---------------- */
   const park = new THREE.Group()
   root.add(park)
@@ -561,15 +723,16 @@ export function buildCity(scene) {
   const leafGeo = new THREE.IcosahedronGeometry(2.2, 1)
   const treeSpots = []
   const rngT = mulberry32(77)
-  for (let a = 0; a < 26 && treeSpots.length < 15; a++) {
-    const ang = (a / 26) * Math.PI * 2 + rngT() * 0.15
-    const rad = 13.2 + rngT() * 3.6
+  for (let a = 0; a < 84 && treeSpots.length < 24; a++) {
+    const ang = (a / 84) * Math.PI * 2 * 3 + rngT() * 0.22
+    const rad = 12.9 + rngT() * 4.3
     const x = Math.cos(ang) * rad
     const z = Math.sin(ang) * rad
-    // keep the north/south path entries and pond clear
-    if (Math.abs(x) < 2.6 || Math.abs(z) < 2.4) continue
-    if (Math.hypot(x + 9.5, z + 9.5) < 6.5) continue
-    if (treeSpots.some((p) => Math.hypot(p.x - x, p.z - z) < 3.8)) continue
+    // keep the north/south path entries, park arch and pond clear
+    if (Math.abs(x) < 3.1 || Math.abs(z) < 2.6) continue
+    if (z > 13 && Math.abs(x) < 4.8) continue
+    if (Math.hypot((x + 10) / 5.6, (z + 10.5) / 4.4) < 1.0) continue
+    if (treeSpots.some((p) => Math.hypot(p.x - x, p.z - z) < 3.1)) continue
     treeSpots.push({ x, z })
   }
   const treeTrunkGeos = []
@@ -579,7 +742,7 @@ export function buildCity(scene) {
     const rootM = makeMat(t.x, 0, t.z, 0, ry, 0)
     treeTrunkGeos.push(baked(trunkGeo, makeMat(t.x, 1.7, t.z, 0, ry, 0)))
     const li = Math.floor(rngT() * leafMats.length)
-    const big = 1 + rngT() * 0.45
+    const big = 0.95 + rngT() * 0.55
     const part = (x, y, z, sx, sy, sz) => {
       const m = new THREE.Matrix4().multiplyMatrices(rootM, makeMat(x, y, z, 0, 0, 0, sx, sy, sz))
       treeLeafGeos[li].push(baked(leafGeo, m))
@@ -587,6 +750,7 @@ export function buildCity(scene) {
     part(0, 4.6, 0, 1.25 * big, 1.05 * big, 1.25 * big)
     part(1.1 * big, 3.7, 0.5 * big, 0.72 * big, 0.72 * big, 0.72 * big)
     part(-1.0 * big, 3.9, -0.6 * big, 0.62 * big, 0.62 * big, 0.62 * big)
+    part(0.15 * big, 5.5, -0.2 * big, 0.75 * big, 0.65 * big, 0.75 * big)
   }
   addMerged(park, treeTrunkGeos, trunkMat, { castShadow: true })
   for (let i = 0; i < leafMats.length; i++) {
@@ -615,6 +779,103 @@ export function buildCity(scene) {
   }
   addMerged(park, benchGeos, benchMat, { castShadow: true })
   addMerged(park, benchLegGeos, DARK_METAL, { castShadow: false })
+
+  // peaceful pond in the south-west corner of the park
+  const pondX = -10
+  const pondZ = -10.5
+  const pondMat = new THREE.MeshStandardMaterial({
+    color: 0x0c2c42,
+    roughness: 0.06,
+    metalness: 0.82,
+    emissive: 0x0e5f8a,
+    emissiveIntensity: 0.55,
+  })
+  const pond = new THREE.Mesh(new THREE.CircleGeometry(1, 44), pondMat)
+  pond.rotation.x = -Math.PI / 2
+  pond.position.set(pondX, 0.07, pondZ)
+  pond.scale.set(4.3, 3.1, 1)
+  park.add(pond)
+  const pondRim = new THREE.Mesh(
+    new THREE.RingGeometry(0.95, 1.09, 44),
+    new THREE.MeshStandardMaterial({ color: 0x565d76, roughness: 0.82, metalness: 0.12 }),
+  )
+  pondRim.rotation.x = -Math.PI / 2
+  pondRim.position.set(pondX, 0.05, pondZ)
+  pondRim.scale.set(4.34, 3.14, 1)
+  park.add(pondRim)
+  // lily pads
+  const padMat = new THREE.MeshStandardMaterial({ color: 0x2f8f62, roughness: 0.85, side: THREE.DoubleSide })
+  const padMat2 = new THREE.MeshStandardMaterial({ color: 0xff85c8, roughness: 0.7, side: THREE.DoubleSide })
+  for (let k = 0; k < 8; k++) {
+    const ang = rngT() * Math.PI * 2
+    const rr = Math.sqrt(rngT()) * 0.72
+    const px = pondX + Math.cos(ang) * rr * 3.9
+    const pz = pondZ + Math.sin(ang) * rr * 2.8
+    const pad = new THREE.Mesh(new THREE.CircleGeometry(0.22 + rngT() * 0.16, 10), k % 3 === 0 ? padMat2 : padMat)
+    pad.rotation.x = -Math.PI / 2
+    pad.position.set(px, 0.1, pz)
+    park.add(pad)
+  }
+  const pondGlints = []
+  for (let k = 0; k < 3; k++) {
+    const gs = addGlow(park, glowTex, 0x8fe9ff, new THREE.Vector3(pondX - 1.6 + k * 1.6, 0.18, pondZ - 0.8 + (k % 2) * 1.5), 3.0 + k * 0.6, 0.22)
+    gs.material.blending = THREE.AdditiveBlending
+    pondGlints.push(gs)
+  }
+
+  // park entrance arch on the south path (visible when approaching the boss arena)
+  {
+    const stoneMat = new THREE.MeshStandardMaterial({ color: 0x5a6078, roughness: 0.8, metalness: 0.12 })
+    const stone = []
+    const archZ = 15.2
+    for (const sx of [-3.3, 3.3]) {
+      stone.push(baked(new THREE.BoxGeometry(0.66, 4.4, 0.66), makeMat(sx, 2.2, archZ)))
+      stone.push(baked(new THREE.BoxGeometry(0.92, 0.34, 0.92), makeMat(sx, 4.52, archZ)))
+      stone.push(baked(new THREE.BoxGeometry(0.86, 0.3, 0.86), makeMat(sx, 0.16, archZ)))
+      addGlow(park, glowTex, 0xffd28a, new THREE.Vector3(sx, 4.9, archZ), 2.6, 0.85)
+    }
+    stone.push(baked(new THREE.BoxGeometry(8.0, 0.5, 0.72), makeMat(0, 4.92, archZ)))
+    stone.push(baked(new THREE.BoxGeometry(1.5, 0.62, 0.82), makeMat(0, 4.95, archZ)))
+    addMerged(park, stone, stoneMat, { castShadow: true })
+    const archTex = makeBillboardTexture({
+      title: 'CENTRAL PARK',
+      subtitle: 'WELCOME TO THE GREEN',
+      accent: '#5bf0a5',
+      accent2: '#ffd23f',
+    })
+    const archMat = new THREE.MeshBasicMaterial({ map: archTex, toneMapped: false, transparent: true, side: THREE.DoubleSide })
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 1.34), archMat)
+    sign.position.set(0, 4.18, archZ + 0.08)
+    park.add(sign)
+  }
+
+  // fireflies drifting over the park
+  let fireflyMat = null
+  {
+    const rngF = mulberry32(404)
+    const pts = []
+    for (let k = 0; k < 46; k++) {
+      const ang = rngF() * Math.PI * 2
+      const rad = 7.5 + rngF() * 7.5
+      pts.push(Math.cos(ang) * rad, 0.8 + rngF() * 4.2, Math.sin(ang) * rad)
+    }
+    const fg = new THREE.BufferGeometry()
+    fg.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3))
+    fireflyMat = new THREE.PointsMaterial({
+      map: glowTex,
+      color: 0xaaffd6,
+      size: 0.85,
+      sizeAttenuation: true,
+      transparent: true,
+      opacity: 0.8,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      toneMapped: false,
+    })
+    const fireflies = new THREE.Points(fg, fireflyMat)
+    fireflies.frustumCulled = false
+    park.add(fireflies)
+  }
 
   // corrupted spires around the plaza (boss arena flavour)
   const spireMat = new THREE.MeshStandardMaterial({
@@ -713,20 +974,24 @@ export function buildCity(scene) {
   const cars = []
   const carMeshes = {}
   {
-    const CAR_COUNT = 14
+    const CAR_COUNT = 26
     const carBodyGeo = new RoundedBoxGeometry(1.85, 0.62, 4.0, 2, 0.25)
     const carCabinGeo = new RoundedBoxGeometry(1.58, 0.52, 1.95, 2, 0.22)
+    const roofGeo = new THREE.BoxGeometry(0.95, 0.26, 0.38)
     const glassMat = new THREE.MeshStandardMaterial({ color: 0x0a1020, roughness: 0.15, metalness: 0.7 })
     const headMat = new THREE.MeshBasicMaterial({ color: 0xfff1c4, toneMapped: false })
     const tailMat = new THREE.MeshBasicMaterial({ color: 0xff2d45, toneMapped: false })
-    const lightGeo = new THREE.BoxGeometry(1.35, 0.14, 0.08)
+    const roofMat = new THREE.MeshBasicMaterial({ color: 0xffd84a, toneMapped: false })
+    const lightGeo = new THREE.BoxGeometry(1.42, 0.16, 0.08)
     const bodyMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.38, metalness: 0.45 })
-    const palette = [0xd42a3a, 0xf2b632, 0x3f7de0, 0xe8e8f0, 0x2a2f44, 0x31b58a, 0x9a55e0]
+    const palette = [0xf2b632, 0xd42a3a, 0x3f7de0, 0xf2b632, 0xe8e8f0, 0x2a2f44, 0x31b58a, 0x9a55e0, 0xf2b632, 0xff7a3d]
+    const taxiCount = Math.ceil(CAR_COUNT / 3)
     const bodies = new THREE.InstancedMesh(carBodyGeo, bodyMat, CAR_COUNT)
     const cabins = new THREE.InstancedMesh(carCabinGeo, glassMat, CAR_COUNT)
     const heads = new THREE.InstancedMesh(lightGeo, headMat, CAR_COUNT)
     const tails = new THREE.InstancedMesh(lightGeo, tailMat, CAR_COUNT)
-    for (const im of [bodies, cabins, heads, tails]) {
+    const roofs = new THREE.InstancedMesh(roofGeo, roofMat, taxiCount)
+    for (const im of [bodies, cabins, heads, tails, roofs]) {
       im.frustumCulled = false
       im.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
       root.add(im)
@@ -736,11 +1001,14 @@ export function buildCity(scene) {
     carMeshes.cabins = cabins
     carMeshes.heads = heads
     carMeshes.tails = tails
+    carMeshes.roofs = roofs
+    carMeshes.taxis = []
     carMeshes.offsets = [
       [0, 0.62, 0],
       [0, 1.12, -0.18],
       [0, 0.72, 2.02],
       [0, 0.74, -2.02],
+      [0, 1.52, -0.18],
     ]
     const roadCenters = [-135, -81, -27, 27, 81, 135]
     const rngC = mulberry32(888)
@@ -751,6 +1019,8 @@ export function buildCity(scene) {
       const road = roadCenters[Math.floor(rngC() * roadCenters.length)]
       const lane = dir * 2.75
       const rotY = axis === 'x' ? (dir > 0 ? Math.PI / 2 : -Math.PI / 2) : dir > 0 ? 0 : Math.PI
+      const isTaxi = k % 3 === 0
+      if (isTaxi) carMeshes.taxis.push(k)
       cars.push({
         axis,
         dir,
@@ -758,16 +1028,18 @@ export function buildCity(scene) {
         fixed: road + lane,
         s: -205 + rngC() * 410,
         speed: 9 + rngC() * 7,
+        taxi: isTaxi,
       })
-      bodies.setColorAt(k, col.setHex(palette[k % palette.length]))
+      bodies.setColorAt(k, col.setHex(isTaxi ? 0xf2b632 : palette[k % palette.length]))
     }
     if (bodies.instanceColor) bodies.instanceColor.needsUpdate = true
   }
 
   const updateCars = () => {
-    const { bodies, cabins, heads, tails, offsets } = carMeshes
+    const { bodies, cabins, heads, tails, roofs, taxis, offsets } = carMeshes
     if (!bodies) return
     const set = (im, i, m) => im.setMatrixAt(i, m)
+    let taxiIdx = 0
     for (let i = 0; i < cars.length; i++) {
       const car = cars[i]
       let x
@@ -789,11 +1061,18 @@ export function buildCity(scene) {
         _m4b.premultiply(_m4a)
         set(part === 0 ? bodies : part === 1 ? cabins : part === 2 ? heads : tails, i, _m4b)
       }
+      if (car.taxi) {
+        const o = offsets[4]
+        _m4b.makeTranslation(o[0], o[1], o[2])
+        _m4b.premultiply(_m4a)
+        set(roofs, taxiIdx++, _m4b)
+      }
     }
     bodies.instanceMatrix.needsUpdate = true
     cabins.instanceMatrix.needsUpdate = true
     heads.instanceMatrix.needsUpdate = true
     tails.instanceMatrix.needsUpdate = true
+    roofs.instanceMatrix.needsUpdate = true
   }
   updateCars()
 
@@ -986,6 +1265,108 @@ export function buildCity(scene) {
     skyGroup.userData.clouds = clouds
   }
 
+  // crescent moon on the opposite side of the sunset
+  {
+    const moonDir = new THREE.Vector3(0.62, 0.4, 0.66).normalize()
+    const moon = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map: makeMoonTexture(),
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0.92,
+        depthWrite: false,
+        depthTest: false,
+        fog: false,
+        toneMapped: false,
+      }),
+    )
+    moon.position.copy(moonDir).multiplyScalar(720)
+    moon.scale.setScalar(118)
+    moon.renderOrder = -8
+    skyGroup.add(moon)
+  }
+
+  /* ---------------- sweeping searchlight beams ---------------- */
+  const beams = []
+  {
+    const beamGeos = new THREE.CylinderGeometry(10, 0.55, 170, 18, 1, true)
+    beamGeos.translate(0, 85, 0)
+    const specs = [
+      { key: '0,-1', color: 0xff5a6e, tilt: 0.5, speed: 0.35, phase: 0.0 },
+      { key: '2,1', color: 0x6bffb0, tilt: 0.46, speed: 0.28, phase: 1.7 },
+      { key: '-1,-1', color: 0xc78bff, tilt: 0.52, speed: 0.31, phase: 3.1 },
+      { key: '-3,0', color: 0xffd66b, tilt: 0.42, speed: 0.26, phase: 4.4 },
+    ]
+    for (const s of specs) {
+      const b = buildingByKey.get(s.key)
+      if (!b) continue
+      const mat = new THREE.MeshBasicMaterial({
+        color: s.color,
+        transparent: true,
+        opacity: 0.085,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        fog: false,
+        toneMapped: false,
+      })
+      const pivot = new THREE.Group()
+      pivot.position.set(b.x, b.height + 20, b.z)
+      const mesh = new THREE.Mesh(beamGeos, mat)
+      mesh.rotation.z = s.tilt
+      mesh.frustumCulled = false
+      mesh.renderOrder = 2
+      pivot.add(mesh)
+      root.add(pivot)
+      beams.push({ pivot, mat, speed: s.speed, phase: s.phase, base: 0.085 })
+    }
+  }
+
+  /* ---------------- advertising blimp ---------------- */
+  let blimp = null
+  {
+    const g = new THREE.Group()
+    const hullMat = new THREE.MeshStandardMaterial({
+      color: 0x39405c,
+      roughness: 0.42,
+      metalness: 0.5,
+      emissive: 0x0b1024,
+      emissiveIntensity: 0.7,
+    })
+    const hull = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 12), hullMat)
+    hull.scale.set(25, 7.6, 7.6)
+    hull.castShadow = false
+    g.add(hull)
+    // tail fins + gondola (merged)
+    const finMat = new THREE.MeshStandardMaterial({ color: 0xff3b4f, roughness: 0.5, metalness: 0.3, emissive: 0x30040a, emissiveIntensity: 0.6 })
+    const fins = []
+    fins.push(baked(new THREE.BoxGeometry(9, 0.5, 15), makeMat(-23, 0, 0, 0, 0, 0.28)))
+    fins.push(baked(new THREE.BoxGeometry(9, 15, 0.5), makeMat(-23, 0, 0, 0.28, 0, 0)))
+    const finMesh = addMerged(g, fins, finMat, { castShadow: false, receiveShadow: false })
+    finMesh.frustumCulled = false
+    const gondola = new THREE.Mesh(new RoundedBoxGeometry(6.4, 1.7, 2.6, 2, 0.5), hullMat)
+    gondola.position.set(0.5, -7.6, 0)
+    gondola.frustumCulled = false
+    g.add(gondola)
+    // side banners
+    const blimpTex = makeBillboardTexture({ title: 'WEB FM 89.9', subtitle: 'THE SOUND OF THE CITY', accent: '#54e6ff', accent2: '#ff2a3d' })
+    const blimpMat = new THREE.MeshBasicMaterial({ map: blimpTex, toneMapped: false })
+    const signF = new THREE.Mesh(new THREE.PlaneGeometry(17, 8.5), blimpMat)
+    signF.position.set(1.5, 0.4, 7.55)
+    signF.frustumCulled = false
+    g.add(signF)
+    const signB = new THREE.Mesh(new THREE.PlaneGeometry(17, 8.5), blimpMat)
+    signB.position.set(1.5, 0.4, -7.55)
+    signB.rotation.y = Math.PI
+    signB.frustumCulled = false
+    g.add(signB)
+    // tail beacon
+    addGlow(g, glowTex, 0xff3b4f, new THREE.Vector3(-26, 0, 0), 3.6, 0.9)
+    g.position.set(120, 112, 40)
+    root.add(g)
+    blimp = { group: g, ang: 0.6, radius: 150, height: 112, speed: 0.032 }
+  }
+
   /* ---------------- lights ---------------- */
   const hemi = new THREE.HemisphereLight(0x8f86ff, 0x281a33, 1.15)
   scene.add(hemi)
@@ -1040,6 +1421,26 @@ export function buildCity(scene) {
     // boss spires glow grows when boss awake
     const glowStrength = 0.18 + 0.55 * (0.5 + 0.5 * Math.sin(elapsed * 2.2))
     for (const g of bossSpireGlows) g.material.opacity = glowStrength
+    // sweeping searchlight beams
+    for (const beam of beams) {
+      beam.pivot.rotation.y = beam.phase + Math.sin(elapsed * beam.speed) * 0.85
+      beam.mat.opacity = beam.base * (0.75 + 0.25 * Math.sin(elapsed * 0.9 + beam.phase))
+    }
+    // blimp orbit
+    if (blimp) {
+      blimp.ang += blimp.speed * dt
+      const x = Math.cos(blimp.ang) * blimp.radius
+      const z = Math.sin(blimp.ang) * blimp.radius
+      blimp.group.position.set(x, blimp.height + Math.sin(elapsed * 0.35) * 2.2, z)
+      blimp.group.rotation.y = -blimp.ang - Math.PI / 2
+      blimp.group.rotation.z = Math.sin(elapsed * 0.4) * 0.015
+    }
+    // pond shimmer + fireflies pulse
+    pondMat.emissiveIntensity = 0.5 + 0.18 * Math.sin(elapsed * 1.4)
+    for (let i = 0; i < pondGlints.length; i++) {
+      pondGlints[i].material.opacity = 0.14 + 0.1 * Math.sin(elapsed * 1.1 + i * 2.1)
+    }
+    if (fireflyMat) fireflyMat.opacity = 0.62 + 0.22 * Math.sin(elapsed * 1.9)
   }
 
   return {

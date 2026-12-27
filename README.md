@@ -62,7 +62,7 @@ Verified in headless Chromium (SwiftShader software rendering, so frame rate is 
 | `screenshots/11-victory.png` | Victory screen and rank |
 | `screenshots/12-pause.png` | Pause overlay |
 | `screenshots/13-mobile-menu.png` … `16-mobile-pause.png` | 390×844 touch layout and controls |
-| `screenshots/auto/final-desktop.png`, `final-mobile.png` | Automated smoke-test captures |
+| `screenshots/auto/city-street.png`, `city-skyline.png`, `city-park.png` | Automated smoke-test city captures (street canyon, skyline, Central Park) |
 
 ---
 

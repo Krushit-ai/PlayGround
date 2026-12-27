@@ -790,3 +790,169 @@ export function makeParticleDotTexture() {
   ctx.fillRect(0, 0, s, s)
   return canvasTexture(c, { srgb: false, anisotropy: 1 })
 }
+
+/* ------------------------------------------------------------------ */
+/* Extra city dressing textures                                        */
+/* ------------------------------------------------------------------ */
+
+/** Tileable street-level shop front strip (crisp neon windows & awnings). */
+export function makeStorefrontTexture() {
+  const W = 1024
+  const H = 128
+  const c = document.createElement('canvas')
+  c.width = W
+  c.height = H
+  const ctx = c.getContext('2d')
+  const rng = mulberry32(9182)
+
+  const bays = 8
+  const bw = W / bays
+  const palettes = [
+    ['#ffb95e', '#ff7a3d', '#ffe3ad'],
+    ['#54e6ff', '#2f8bff', '#d6f8ff'],
+    ['#ff5ad8', '#b14dff', '#ffd6f6'],
+    ['#5bf0a5', '#1d9e7a', '#d8ffe9'],
+    ['#ff4d5e', '#ff8a3d', '#ffd7d7'],
+    ['#ffd23f', '#ff9d2e', '#fff2bf'],
+    ['#c77dff', '#6a5bff', '#ecd9ff'],
+    ['#ff9f6b', '#ff5577', '#ffe6d0'],
+  ]
+
+  ctx.fillStyle = '#06080f'
+  ctx.fillRect(0, 0, W, H)
+
+  for (let i = 0; i < bays; i++) {
+    const x0 = i * bw
+    // randomly rotate palette order so neighbours never clash
+    const pal = palettes[(i * 3 + Math.floor(rng() * 3)) % palettes.length]
+    const isDoorBay = rng() < 0.35
+
+    // recessed shop body
+    ctx.fillStyle = '#0a0d17'
+    ctx.fillRect(x0 + 3, 0, bw - 6, H)
+
+    // awning (top band) with stripes
+    const awnH = 24
+    for (let s = 0; s < bw - 4; s += 14) {
+      ctx.fillStyle = (s / 14) % 2 === 0 ? pal[1] : '#141826'
+      ctx.fillRect(x0 + 2 + s, 0, Math.min(14, bw - 4 - s), awnH)
+    }
+    // awning highlight + scalloped shadow
+    ctx.fillStyle = 'rgba(255,255,255,0.18)'
+    ctx.fillRect(x0 + 2, 0, bw - 4, 3)
+    ctx.fillStyle = 'rgba(0,0,0,0.55)'
+    ctx.fillRect(x0 + 2, awnH, bw - 4, 5)
+
+    // neon strip under awning
+    ctx.fillStyle = pal[2]
+    ctx.fillRect(x0 + 12, awnH + 6, bw - 24, 3)
+
+    // glowing shop window
+    const wx = x0 + 12
+    const wy = awnH + 14
+    const ww = bw - 24
+    const wh = H - wy - 12
+    const g = ctx.createLinearGradient(0, wy, 0, wy + wh)
+    g.addColorStop(0, pal[0])
+    g.addColorStop(0.55, pal[1])
+    g.addColorStop(1, '#1a1020')
+    ctx.fillStyle = g
+    ctx.fillRect(wx, wy, ww, wh)
+
+    // interior shelf silhouettes / counters
+    ctx.fillStyle = 'rgba(8,8,18,0.5)'
+    const shelfY = wy + wh * (0.55 + rng() * 0.15)
+    ctx.fillRect(wx + 4, shelfY, ww - 8, 4)
+    for (let k = 0; k < 4; k++) {
+      if (rng() < 0.7) {
+        const sw = 6 + rng() * 12
+        const sh = 8 + rng() * 16
+        ctx.fillStyle = `rgba(${10 + rng() * 30},${8 + rng() * 20},${20 + rng() * 30},0.62)`
+        ctx.fillRect(wx + 6 + rng() * (ww - sw - 12), shelfY - sh, sw, sh)
+      }
+    }
+    // hanging pendant lamps
+    for (let k = 0; k < 2; k++) {
+      const lx = wx + ww * (0.3 + k * 0.4) + (rng() - 0.5) * 8
+      ctx.fillStyle = 'rgba(255,250,225,0.95)'
+      ctx.beginPath()
+      ctx.arc(lx, wy + 7, 3.2, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.fillStyle = 'rgba(255,246,214,0.35)'
+      ctx.beginPath()
+      ctx.arc(lx, wy + 7, 8, 0, Math.PI * 2)
+      ctx.fill()
+    }
+
+    // mullions
+    ctx.fillStyle = 'rgba(6,8,14,0.85)'
+    ctx.fillRect(x0 + bw / 2 - 2, wy, 4, wh)
+    ctx.fillRect(wx, wy + wh * 0.45, ww, 3)
+
+    // door on some bays
+    if (isDoorBay) {
+      ctx.fillStyle = 'rgba(8,10,18,0.88)'
+      ctx.fillRect(x0 + bw * 0.56, wy + 10, bw * 0.3, wh - 10)
+      ctx.fillStyle = pal[0]
+      ctx.fillRect(x0 + bw * 0.56 + 4, wy + 16, bw * 0.3 - 8, 3)
+      ctx.fillStyle = 'rgba(255,255,255,0.75)'
+      ctx.fillRect(x0 + bw * 0.82, wy + wh * 0.55, 2, 6)
+    }
+
+    // glass reflection streak
+    const rg = ctx.createLinearGradient(wx, wy, wx + ww * 0.6, wy + wh)
+    rg.addColorStop(0, 'rgba(255,255,255,0.28)')
+    rg.addColorStop(0.35, 'rgba(255,255,255,0.05)')
+    rg.addColorStop(1, 'rgba(255,255,255,0)')
+    ctx.fillStyle = rg
+    ctx.beginPath()
+    ctx.moveTo(wx, wy)
+    ctx.lineTo(wx + ww * 0.34, wy)
+    ctx.lineTo(wx + ww * 0.12, wy + wh)
+    ctx.lineTo(wx, wy + wh)
+    ctx.closePath()
+    ctx.fill()
+
+    // frame between bays
+    ctx.fillStyle = '#05070d'
+    ctx.fillRect(x0, 0, 4, H)
+    ctx.fillStyle = 'rgba(255,255,255,0.06)'
+    ctx.fillRect(x0 + 4, 0, 1, H)
+  }
+
+  // plinth
+  ctx.fillStyle = '#05070d'
+  ctx.fillRect(0, H - 7, W, 7)
+
+  const tex = canvasTexture(c, { anisotropy: 8 })
+  tex.wrapS = THREE.RepeatWrapping
+  tex.wrapT = THREE.ClampToEdgeWrapping
+  return tex
+}
+
+/** Pale crescent moon for the dusk sky. */
+export function makeMoonTexture() {
+  const s = 256
+  const c = document.createElement('canvas')
+  c.width = c.height = s
+  const ctx = c.getContext('2d')
+  // soft halo
+  const halo = ctx.createRadialGradient(s / 2, s / 2, 20, s / 2, s / 2, s / 2)
+  halo.addColorStop(0, 'rgba(190,215,255,0.30)')
+  halo.addColorStop(0.45, 'rgba(150,170,255,0.12)')
+  halo.addColorStop(1, 'rgba(120,130,255,0)')
+  ctx.fillStyle = halo
+  ctx.fillRect(0, 0, s, s)
+  // moon disc
+  ctx.fillStyle = '#eef3ff'
+  ctx.beginPath()
+  ctx.arc(s / 2, s / 2, 52, 0, Math.PI * 2)
+  ctx.fill()
+  // carve crescent
+  ctx.globalCompositeOperation = 'destination-out'
+  ctx.beginPath()
+  ctx.arc(s / 2 + 26, s / 2 - 14, 48, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.globalCompositeOperation = 'source-over'
+  return canvasTexture(c, { srgb: true, anisotropy: 1 })
+}

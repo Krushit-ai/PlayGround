@@ -59,6 +59,9 @@ export class Game {
     this.strikeWeb = new WebLine(this.scene, { radius: 0.036 })
     this.heroModel = new HeroModel()
     this.scene.add(this.heroModel.root)
+    // subtle character key light so the suit reads in dark streets
+    this.heroLight = new THREE.PointLight(0xd4e4ff, 22, 9, 1.9)
+    this.scene.add(this.heroLight)
     this.projectiles = new ProjectileManager(this)
     this.audio = new AudioEngine()
 
@@ -147,6 +150,7 @@ export class Game {
       airTime: 0,
       airDashUsed: false,
       dashCd: 0,
+      dashVisual: 0,
       sprintBurst: 0,
       runPhase: 0,
       climbPhase: 0,
@@ -361,6 +365,7 @@ export class Game {
     p.yaw = damp(p.yaw, showYaw, 2.5, dt)
     this.heroModel.root.position.copy(p.pos)
     this.heroModel.root.rotation.set(0, p.yaw, 0)
+    this.heroLight.position.set(p.pos.x, p.pos.y + 2.3, p.pos.z)
     this.heroModel.update(dt, { mode: 'menu', elapsed: this.elapsed, speed: 0 })
     for (const h of this.hives) h.update(dt, this.elapsed)
     for (const d of this.drones) d.update(dt, this.elapsed, p)
@@ -376,13 +381,13 @@ export class Game {
     const t = this.menuTime
     cam.yaw = 0.38 + Math.sin(t * 0.1) * 0.24
     cam.elev = 0.23 + Math.sin(t * 0.07) * 0.035
-    const dist = 8.0
-    const target = _v1.set(p.pos.x, p.pos.y + 1.28, p.pos.z)
+    const dist = 5.9
+    const target = _v1.set(p.pos.x, p.pos.y + 1.2, p.pos.z)
     // push hero toward the right of the frame on wide screens (title copy sits left)
-    const shift = this.isTouch || window.innerWidth < 820 ? 0.35 : 2.15
+    const shift = this.isTouch || window.innerWidth < 820 ? 0.22 : 1.38
     target.x -= Math.cos(cam.yaw) * shift
     target.z += Math.sin(cam.yaw) * shift
-    target.y += 0.18
+    target.y += 0.1
     const hd = Math.cos(cam.elev) * dist
     _v2.set(
       target.x + Math.sin(cam.yaw) * hd,
@@ -396,8 +401,8 @@ export class Game {
     this.camera.position.copy(cam.pos)
     this.camera.up.set(0, 1, 0)
     this.camera.lookAt(target)
-    this.camera.fov = damp(this.camera.fov, 60, 4, dt)
-    if (snap) this.camera.fov = 60
+    this.camera.fov = damp(this.camera.fov, 54, 4, dt)
+    if (snap) this.camera.fov = 54
     this.camera.updateProjectionMatrix()
   }
 
@@ -430,7 +435,8 @@ export class Game {
     p.yaw = dampAngle(p.yaw, faceYaw, 3, dt)
     this.heroModel.root.position.copy(p.pos)
     this.heroModel.root.rotation.set(0, p.yaw, 0)
-    this.heroModel.update(dt, { mode: 'victory', elapsed: this.elapsed, speed: 0 })
+    this.heroLight.position.set(p.pos.x, p.pos.y + 2.3, p.pos.z)
+    this.heroModel.update(dt, { mode: 'victory', elapsed: this.elapsed, speed: 0, victoryT: this.winTime })
     this.audio.setSpeed(0)
   }
 
@@ -730,6 +736,7 @@ export class Game {
     p.strikeCd = Math.max(0, p.strikeCd - dt)
     p.swingCooldown = Math.max(0, p.swingCooldown - dt)
     p.dashCd = Math.max(0, p.dashCd - dt)
+    p.dashVisual = Math.max(0, p.dashVisual - dt)
     p.attackAnim = Math.max(0, p.attackAnim - dt)
     p.sprintBurst = Math.max(0, p.sprintBurst - dt)
     if (p.grounded) p.coyote = 0.12
@@ -782,7 +789,7 @@ export class Game {
       const swingHeld = input.swingHeld
       if (p.swing) {
         if (!swingHeld) this._releaseSwing(true)
-      } else if (swingHeld && p.swingCooldown <= 0) {
+      } else if (swingHeld && p.swingCooldown <= 0 && !p.wall) {
         const onlySpace = input.spaceHeld && !input.mouseSwingHeld && !input.touchSwingHeld
         const justJumped = onlySpace && this.elapsed - p.jumpTime < 0.17
         if (!justJumped) this._startSwing(dx, dz, moveMag)
@@ -802,9 +809,13 @@ export class Game {
     } else if (p.swing) {
       for (let i = 0; i < steps && p.swing && !p.dead; i++) {
         const ev = this._stepSwing(h, dx, dz, moveMag)
+        if (ev && ev.autoRelease && p.swing) {
+          this._releaseSwing(true)
+          break
+        }
         if (ev && ev.wall) {
           this._releaseSwing(false)
-          this._attachWall(ev.wall.box, ev.wall.normal)
+          this._attachWall(ev.wall.box, ev.wall.normal, p.vel)
           break
         }
         if (p.grounded) {
@@ -816,7 +827,7 @@ export class Game {
       for (let i = 0; i < steps && !p.wall && !p.dead; i++) {
         const ev = this._stepFree(h, dx, dz, moveMag)
         if (ev && ev.wall && !p.grounded) {
-          this._attachWall(ev.wall.box, ev.wall.normal)
+          this._attachWall(ev.wall.box, ev.wall.normal, p.vel)
           break
         }
       }
@@ -889,6 +900,7 @@ export class Game {
       ax /= l
       az /= l
     }
+    p.dashVisual = 0.34
     _v1.set(p.pos.x, p.pos.y + 1.0, p.pos.z)
     if (p.wall) {
       const w = p.wall
@@ -956,9 +968,9 @@ export class Game {
       p.vel.z *= k
     }
     const hs = Math.hypot(p.vel.x, p.vel.z)
-    if (hs > 60) {
-      p.vel.x *= 60 / hs
-      p.vel.z *= 60 / hs
+    if (hs > 50) {
+      p.vel.x *= 50 / hs
+      p.vel.z *= 50 / hs
     }
     if (p.vel.y < -58) p.vel.y = -58
 
@@ -1025,18 +1037,24 @@ export class Game {
     if (p.grounded) {
       p.grounded = false
       p.coyote = 0
-      p.vel.y = Math.max(p.vel.y, 10.4)
-      p.vel.x += ax * 4.5
-      p.vel.z += az * 4.5
+      p.vel.y = Math.max(p.vel.y, 9.2)
+      p.vel.x += ax * 3.8
+      p.vel.z += az * 3.8
       p.pos.y += 0.08
     }
     p.wall = null
     _v1.set(p.pos.x, p.pos.y + 1.25, p.pos.z)
     const dist = _v1.distanceTo(anchor.pos)
+    // Rope length: short enough that the bottom of the arc clears the street,
+    // which also produces a satisfying web-yank up onto the swing arc.
+    const clearLen = Math.max(8.5, anchor.pos.y - 3.6)
+    let length = Math.min(dist, 40, clearLen)
+    length = clamp(length, 8.5, 58)
     p.swing = {
       anchor: anchor.pos.clone(),
-      length: clamp(dist, 8, 70),
+      length,
       time: 0,
+      reach: dist <= length + 0.05,
     }
     p.swingCooldown = 0
     p.airDashUsed = false
@@ -1054,29 +1072,72 @@ export class Game {
 
   _findAnchor(pos, ax, az) {
     const chestY = pos.y + 1.25
+    const top = []
     let best = null
     let bestScore = -Infinity
     for (let pass = 0; pass < 2 && !best; pass++) {
-      const minDot = pass === 0 ? 0.12 : -0.12
+      const minDot = pass === 0 ? 0.22 : -0.15
+      top.length = 0
+      best = null
+      bestScore = -Infinity
       for (const a of this.city.anchors) {
         const dx = a.pos.x - pos.x
         const dz = a.pos.z - pos.z
         const dy = a.pos.y - chestY
-        if (dy < 4) continue
+        if (dy < 4.5 || dy > 66) continue
         const hd = Math.hypot(dx, dz)
-        if (hd < 7 || hd > 68) continue
+        if (hd < 6 || hd > 72) continue
         const dist = Math.hypot(hd, dy)
-        if (dist < 10 || dist > 78) continue
+        if (dist < 9 || dist > 82) continue
         const dot = (dx * ax + dz * az) / hd
         if (dot < minDot) continue
-        const score = dot * 2.6 + (1 - Math.abs(hd - 32) / 42) * 0.9 + Math.min(1, dy / 35) * 0.5 - (dist > 66 ? (dist - 66) * 0.04 : 0)
+        // ideal line: roughly 28-34m ahead and 12-28m overhead, so the arc
+        // begins with a run-up and bottoms out above the street.
+        const idealH = Math.min(32, Math.max(12, hd * 0.72))
+        const score =
+          dot * 2.3 +
+          (1 - Math.abs(hd - 30) / 36) * 1.05 +
+          clamp(1 - Math.abs(dy - idealH) / 26, -1, 1) * 0.85 +
+          (a.facade ? 0.04 : 0.1) -
+          (dist > 70 ? (dist - 70) * 0.03 : 0)
         if (score > bestScore) {
           bestScore = score
           best = a
         }
+        if (top.length < 6) {
+          top.push({ a, score })
+          top.sort((p, q) => q.score - p.score)
+        } else if (score > top[5].score) {
+          top[5] = { a, score }
+          top.sort((p, q) => q.score - p.score)
+        }
+      }
+      // Prefer the best-scoring anchor with a clear line of sight so webs
+      // don't shoot through buildings.
+      for (const c of top) {
+        if (this._losClear(pos.x, chestY, pos.z, c.a.pos.x, c.a.pos.y, c.a.pos.z)) {
+          return c.a
+        }
       }
     }
     return best
+  }
+
+  _losClear(x0, y0, z0, x1, y1, z1) {
+    const cols = this.city.colliders
+    for (let i = 1; i < 9; i++) {
+      const t = (i / 10) * 0.88
+      const px = x0 + (x1 - x0) * t
+      const py = y0 + (y1 - y0) * t
+      const pz = z0 + (z1 - z0) * t
+      for (let j = 0; j < cols.length; j++) {
+        const b = cols[j]
+        if (px > b.minX - 0.25 && px < b.maxX + 0.25 && py > b.minY && py < b.maxY && pz > b.minZ - 0.25 && pz < b.maxZ + 0.25) {
+          return false
+        }
+      }
+    }
+    return true
   }
 
   _releaseSwing(boost) {
@@ -1087,10 +1148,17 @@ export class Game {
     this.webRope.hide()
     if (boost) {
       const hs = Math.hypot(p.vel.x, p.vel.z)
-      p.vel.y += 5.2 + Math.min(8, hs * 0.14)
+      // convert downward speed + timing into a clean upward launch
+      const lift = 4.2 + Math.min(6.8, hs * 0.12) + clamp(p.vel.y, 0, 12) * 0.22
+      p.vel.y = Math.min(23, Math.max(p.vel.y, 0) + lift)
       if (hs > 2) {
-        p.vel.x *= 1.04
-        p.vel.z *= 1.04
+        p.vel.x *= 1.05
+        p.vel.z *= 1.05
+      }
+      const hs2 = Math.hypot(p.vel.x, p.vel.z)
+      if (hs2 > 50) {
+        p.vel.x *= 50 / hs2
+        p.vel.z *= 50 / hs2
       }
       this.audio.release()
       this.cam.kick = Math.max(this.cam.kick, 1.4)
@@ -1105,15 +1173,26 @@ export class Game {
     if (!s) return null
     s.time += h
     const cam = this.cam
+    const hs0 = Math.hypot(p.vel.x, p.vel.z)
+    // swing-assist direction: camera forward blended with current momentum
+    // so chained swings keep their flow even without steer input
     let ax = -Math.sin(cam.yaw)
     let az = -Math.cos(cam.yaw)
+    if (hs0 > 6) {
+      ax = ax * 0.45 + (p.vel.x / hs0) * 0.55
+      az = az * 0.45 + (p.vel.z / hs0) * 0.55
+      const bl = Math.hypot(ax, az) || 1
+      ax /= bl
+      az /= bl
+    }
+    let steering = false
     if (moveMag > 0.15) {
-      // allow steering with the directional keys
-      ax = ax * 0.55 + dx * 0.45
-      az = az * 0.55 + dz * 0.45
+      ax = ax * 0.35 + dx * 0.65
+      az = az * 0.35 + dz * 0.65
       const l = Math.hypot(ax, az) || 1
       ax /= l
       az /= l
+      steering = true
     }
     _v1.set(p.pos.x, p.pos.y + 1.25, p.pos.z)
     _v2.copy(s.anchor).sub(_v1)
@@ -1124,42 +1203,152 @@ export class Game {
     let tx = ax - dotA * _v2.x
     let ty = -dotA * _v2.y
     let tz = az - dotA * _v2.z
-    const tl = Math.hypot(tx, ty, tz)
-    if (tl > 0.001) {
-      p.vel.x += (tx / tl) * 27 * h
-      p.vel.y += (ty / tl) * 27 * h
-      p.vel.z += (tz / tl) * 27 * h
+    let tl = Math.hypot(tx, ty, tz)
+    if (tl < 0.16) {
+      // aim points (nearly) through the anchor: fall back to current tangential velocity
+      const vdot = p.vel.x * _v2.x + p.vel.y * _v2.y + p.vel.z * _v2.z
+      tx = p.vel.x - vdot * _v2.x
+      ty = p.vel.y - vdot * _v2.y
+      tz = p.vel.z - vdot * _v2.z
+      tl = Math.hypot(tx, ty, tz)
     }
-    p.vel.multiplyScalar(1 - 0.03 * h)
-    // gradually reel in for energy
-    s.length = Math.max(9, s.length - 1.15 * h)
+    if (tl > 0.001) {
+      const accel = (steering ? 25 : 19) * (0.72 + 0.28 * clamp(1 - hs0 / 46, 0, 1))
+      p.vel.x += (tx / tl) * accel * h
+      p.vel.y += (ty / tl) * accel * h
+      p.vel.z += (tz / tl) * accel * h
+    }
+    p.vel.multiplyScalar(1 - 0.025 * h)
 
-    const ev = this._integrate(h, 31)
+    // Rope length: keep the bottom of the arc clear of the street, and reel
+    // in gently on the descent for extra speed (ease out on the climb).
+    const clearLen = Math.max(8.5, s.anchor.y - 3.6)
+    if (s.length > clearLen) {
+      s.length = Math.max(clearLen, s.length - 26 * h)
+    } else if (p.vel.y < 0) {
+      s.length = Math.max(8.5, s.length - 1.35 * h)
+    } else {
+      s.length = Math.min(clearLen, s.length + 0.3 * h)
+    }
+
+    const ev = this._integrate(h, 30)
     if (p.grounded) return ev
+    let contact = null
+    if (ev.wall) {
+      contact = ev.wall
+      ev.wall = null
+    }
 
     _v1.set(p.pos.x, p.pos.y + 1.25, p.pos.z)
     _v2.copy(_v1).sub(s.anchor)
     const d2 = _v2.length() || 1
+    _v2.divideScalar(d2)
     if (d2 > s.length) {
-      const over = d2 - s.length
-      _v2.divideScalar(d2)
-      p.pos.addScaledVector(_v2, -over)
+      // Outside the arc: reel the hero in along the line at a capped speed so
+      // the entry into the swing reads as a fast web-yank rather than a snap.
+      const excess = d2 - s.length
+      const pull = Math.min(excess, (16 + Math.min(20, excess * 1.8)) * h)
+      p.pos.addScaledVector(_v2, -pull)
       const vn = p.vel.dot(_v2)
-      if (vn > 0) p.vel.addScaledVector(_v2, -vn * 1.02)
+      if (vn > 0) p.vel.addScaledVector(_v2, -vn)
+      s.reach = excess - pull <= 0.05
+      if (s.reach) {
+        const vn2 = p.vel.dot(_v2)
+        if (vn2 < 0) p.vel.addScaledVector(_v2, -vn2)
+      }
+    } else if (s.time > 0.1) {
+      // Riding the arc: take up slack and keep the velocity tangential so the
+      // hero follows a clean pendulum path instead of drifting inward.
+      if (d2 < s.length - 0.06) {
+        s.length = Math.max(8.5, s.length - Math.min(s.length - d2, 14 * h))
+      }
+      _v1.set(p.pos.x, p.pos.y + 1.25, p.pos.z)
+      _v2.copy(_v1).sub(s.anchor)
+      const dd = _v2.length() || 1
+      _v2.divideScalar(dd)
+      if (Math.abs(dd - s.length) < 0.35) {
+        const vn = p.vel.dot(_v2)
+        p.vel.addScaledVector(_v2, -vn)
+      }
+    }
+    // A facade clipping the arc makes the hero slide along it while the swing
+    // continues; only cling to the wall if genuinely pinned against it.
+    const wallHit = this._collideSwingRope(p)
+    if (wallHit) contact = contact || wallHit
+    if (contact) {
+      const n = contact.normal
+      const vn = p.vel.x * n.x + p.vel.z * n.z
+      if (vn < 0) {
+        p.vel.x -= n.x * vn
+        p.vel.z -= n.z * vn
+      }
+      p.vel.x *= 0.992
+      p.vel.z *= 0.992
+      s.grazes = (s.grazes || 0) + h
+      if (s.grazes > 0.55) {
+        ev.wall = contact
+        return ev
+      }
+    } else if (s.grazes) {
+      s.grazes = Math.max(0, s.grazes - h * 2.2)
+    }
+    // natural release near the anchor's height on the upswing
+    if (s.time > 0.45 && p.pos.y + 1.25 > s.anchor.y - 0.8 && p.vel.y < 2.6) {
+      ev.autoRelease = true
     }
     const hs = Math.hypot(p.vel.x, p.vel.z)
-    if (hs > 60) {
-      p.vel.x *= 60 / hs
-      p.vel.z *= 60 / hs
+    if (hs > 50) {
+      p.vel.x *= 50 / hs
+      p.vel.z *= 50 / hs
     }
     if (p.vel.y < -58) p.vel.y = -58
+    if (p.vel.y > 42) p.vel.y = 42
     return ev
   }
 
-  _attachWall(box, normal) {
+  _collideSwingRope(p) {
+    const r = 0.45
+    const cols = this.city.colliders
+    for (let i = 0; i < cols.length; i++) {
+      const b = cols[i]
+      if (p.pos.x <= b.minX - r || p.pos.x >= b.maxX + r) continue
+      if (p.pos.z <= b.minZ - r || p.pos.z >= b.maxZ + r) continue
+      if (p.pos.y >= b.maxY - 0.12 || p.pos.y + 1.8 <= b.minY + 0.02) continue
+      const dl = p.pos.x - (b.minX - r)
+      const dr = b.maxX + r - p.pos.x
+      const db = p.pos.z - (b.minZ - r)
+      const df = b.maxZ + r - p.pos.z
+      const m = Math.min(dl, dr, db, df)
+      if (m === dl) {
+        p.pos.x -= dl + 0.02
+        return { box: b, normal: new THREE.Vector3(-1, 0, 0) }
+      }
+      if (m === dr) {
+        p.pos.x += dr + 0.02
+        return { box: b, normal: new THREE.Vector3(1, 0, 0) }
+      }
+      if (m === db) {
+        p.pos.z -= db + 0.02
+        return { box: b, normal: new THREE.Vector3(0, 0, -1) }
+      }
+      p.pos.z += df + 0.02
+      return { box: b, normal: new THREE.Vector3(0, 0, 1) }
+    }
+    return null
+  }
+
+  _attachWall(box, normal, carry = null) {
     const p = this.player
     if (p.pos.y < 0.12) return
-    p.wall = { box, normalX: normal.x, normalZ: normal.z }
+    p.wall = { box, normalX: normal.x, normalZ: normal.z, carryUp: 0, carrySide: 0 }
+    if (carry) {
+      // High-speed slams become a momentum wall-run instead of a dead stop.
+      const tx = normal.z
+      const tz = -normal.x
+      const sideV = carry.x * tx + carry.z * tz
+      p.wall.carrySide = clamp(sideV * 0.55, -22, 22)
+      p.wall.carryUp = clamp(Math.max(0, carry.y) * 0.5, 0, 18)
+    }
     p.swing = null
     p.grounded = false
     p.vel.set(0, 0, 0)
@@ -1188,8 +1377,10 @@ export class Game {
     if (!w) return
     const b = w.box
     const r = 0.45
-    const climb = mv.y * 7.4
-    const side = mv.x * 5.4
+    const climb = mv.y * 7.4 + w.carryUp
+    const side = mv.x * 5.4 + w.carrySide
+    w.carryUp = Math.max(0, w.carryUp - 30 * dt)
+    w.carrySide *= Math.exp(-3.4 * dt)
     // tangent to the right while facing the wall
     const tx = w.normalZ
     const tz = -w.normalX
@@ -1215,9 +1406,10 @@ export class Game {
       this.audio.land()
       return
     }
-    // sliding off a corner or reaching the street
-    const offX = nx < b.minX - 0.08 || nx > b.maxX + 0.08
-    const offZ = nz < b.minZ - 0.08 || nz > b.maxZ + 0.08
+    // sliding off a corner or reaching the street (compare hero centre to the
+    // expanded box faces, since the body hangs r + 0.03 off the wall)
+    const offX = nx < b.minX - r - 0.08 || nx > b.maxX + r + 0.08
+    const offZ = nz < b.minZ - r - 0.08 || nz > b.maxZ + r + 0.08
     if (offX || offZ) {
       p.wall = null
       p.pos.set(nx, Math.max(0.05, ny), nz)
@@ -1334,11 +1526,29 @@ export class Game {
   /* hero visuals & web lines                                          */
   /* ================================================================ */
 
+  /** Convert a world-space target into right-arm pitch/roll (hero faces +Z locally). */
+  _aimArmAt(target, p, out) {
+    const dx = target.x - p.pos.x
+    const dy = target.y - (p.pos.y + 1.52)
+    const dz = target.z - p.pos.z
+    const cy = Math.cos(p.yaw)
+    const sy = Math.sin(p.yaw)
+    const lx = dx * cy - dz * sy
+    const lz = dx * sy + dz * cy
+    const len = Math.hypot(lx, dy, lz) || 1
+    const nx = lx / len
+    const ny = dy / len
+    const nz = lz / len
+    out[0] = Math.atan2(-nz, -ny)
+    out[1] = clamp(nx * 1.25, -1.25, 1.25)
+  }
+
   _updateHeroVisual(dt) {
     const p = this.player
     const cam = this.cam
     const h = this.heroModel
     h.root.position.copy(p.pos)
+    this.heroLight.position.set(p.pos.x, p.pos.y + 2.3, p.pos.z)
 
     const hs = Math.hypot(p.vel.x, p.vel.z)
     let targetYaw = p.yaw
@@ -1352,15 +1562,30 @@ export class Game {
     h.root.rotation.set(0, p.yaw, 0)
 
     let mode = 'idle'
-    const state = { mode, elapsed: this.elapsed, speed: hs, runPhase: p.runPhase, attackT: 0, bank: 0, climbing: false, climbPhase: p.climbPhase, vy: p.vel.y }
+    const state = {
+      mode,
+      elapsed: this.elapsed,
+      speed: hs,
+      runPhase: p.runPhase,
+      attackT: 0,
+      bank: 0,
+      climbing: false,
+      climbPhase: p.climbPhase,
+      vy: p.vel.y,
+      dashing: p.dashVisual > 0,
+    }
     const rx = Math.cos(p.yaw)
     const rz = -Math.sin(p.yaw)
     let bank = 0
     if (p.dead) {
-      mode = 'hurt'
+      mode = 'down'
     } else if (p.strike) {
       mode = 'strike'
       state.attackT = Math.min(1, p.strike.t / p.strike.dur)
+      const aimed = this._armAngles || (this._armAngles = [0, 0])
+      this._aimArmAt(p.strike.aim, p, aimed)
+      state.strikeArmX = aimed[0]
+      state.strikeArmZ = aimed[1]
     } else if (p.wall) {
       mode = 'wall'
       state.climbing = Math.abs(p.vel.x) + Math.abs(p.vel.y) + Math.abs(p.vel.z) > 0.5
@@ -1369,9 +1594,25 @@ export class Game {
       mode = 'swing'
       bank = clamp(((p.swing.anchor.x - p.pos.x) * rx + (p.swing.anchor.z - p.pos.z) * rz) * 0.028, -0.42, 0.42)
       state.bank = bank
+      const aimed = this._armAngles || (this._armAngles = [0, 0])
+      this._aimArmAt(p.swing.anchor, p, aimed)
+      state.swingArmX = aimed[0]
+      state.swingArmZ = aimed[1]
     } else if (p.attackAnim > 0) {
       mode = 'strike'
       state.attackT = 1 - p.attackAnim / 0.3
+      const aimed = this._armAngles || (this._armAngles = [0, 0])
+      this._aimArmAt(
+        _v1.set(
+          p.pos.x - Math.sin(cam.yaw) * 30,
+          p.pos.y + 1.52 + Math.sin(cam.elev) * 10,
+          p.pos.z - Math.cos(cam.yaw) * 30,
+        ),
+        p,
+        aimed,
+      )
+      state.strikeArmX = aimed[0]
+      state.strikeArmZ = aimed[1]
     } else if (!p.grounded) {
       mode = 'air'
       bank = clamp(-(p.vel.x * rx + p.vel.z * rz) * 0.016, -0.4, 0.4)
@@ -1942,6 +2183,7 @@ export class Game {
     }
     if (tier >= 4) {
       this.renderer.shadowMap.enabled = false
+      this.heroLight.visible = false
     }
     if (window.__spiderGame === this) this.debugQualityTier = tier
   }
@@ -1960,8 +2202,13 @@ export class Game {
   /* debug helpers (used by automated tests and the console)           */
   /* ================================================================ */
 
-  /** Advance the simulation deterministically without waiting for real-time frames. */
-  debugStep(seconds, step = 1 / 60) {
+  /**
+   * Advance the simulation deterministically without waiting for real-time frames.
+   * Renders are coalesced to one per JS task so bulk soak loops (thousands of
+   * calls inside one evaluate) never flood the GPU process and trigger a
+   * context loss; pass render=false for pure-simulation loops.
+   */
+  debugStep(seconds, step = 1 / 60, render = true) {
     let remaining = seconds
     let guard = 0
     while (remaining > 1e-6 && guard++ < 4000) {
@@ -1977,7 +2224,13 @@ export class Game {
       }
     }
     this.audio.setSpeed(this.state === 'playing' ? this.speedFactor : 0)
-    this.renderer.render(this.scene, this.camera)
+    if (render && !this._debugRenderQueued) {
+      this._debugRenderQueued = true
+      queueMicrotask(() => {
+        this._debugRenderQueued = false
+        this.renderer.render(this.scene, this.camera)
+      })
+    }
   }
 
   debugTeleport(x, y, z, yaw = null) {
