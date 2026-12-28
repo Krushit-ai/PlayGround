@@ -45,7 +45,7 @@ export class Game {
     this.renderer.setPixelRatio(this.baseDpr)
     this.renderer.outputColorSpace = THREE.SRGBColorSpace
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping
-    this.renderer.toneMappingExposure = 1.08
+    this.renderer.toneMappingExposure = 1.04
     this.renderer.shadowMap.enabled = true
     this.renderer.shadowMap.type = THREE.PCFShadowMap
 
@@ -59,8 +59,8 @@ export class Game {
     this.strikeWeb = new WebLine(this.scene, { radius: 0.036 })
     this.heroModel = new HeroModel()
     this.scene.add(this.heroModel.root)
-    // subtle character key light so the suit reads in dark streets
-    this.heroLight = new THREE.PointLight(0xd4e4ff, 22, 9, 1.9)
+    // soft warm key light so the hero reads against shaded facades
+    this.heroLight = new THREE.PointLight(0xfff0dc, 5.5, 8, 1.8)
     this.scene.add(this.heroLight)
     this.projectiles = new ProjectileManager(this)
     this.audio = new AudioEngine()
@@ -1567,6 +1567,7 @@ export class Game {
       elapsed: this.elapsed,
       speed: hs,
       runPhase: p.runPhase,
+      grounded: p.grounded && !p.wall,
       attackT: 0,
       bank: 0,
       climbing: false,

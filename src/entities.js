@@ -66,27 +66,27 @@ export class Hive {
     game.scene.add(this.group)
 
     const crystalMat = new THREE.MeshStandardMaterial({
-      color: 0x2a1052,
-      roughness: 0.18,
-      metalness: 0.55,
-      emissive: 0x9a3cff,
-      emissiveIntensity: 2.0,
+      color: 0x4a2388,
+      roughness: 0.16,
+      metalness: 0.45,
+      emissive: 0xa64bff,
+      emissiveIntensity: 2.2,
       flatShading: true,
     })
     const crystalCoreMat = new THREE.MeshBasicMaterial({ color: 0xf1d8ff, toneMapped: false })
     const ringMat = new THREE.MeshStandardMaterial({
-      color: 0x262038,
-      roughness: 0.3,
-      metalness: 0.85,
-      emissive: 0x7a32ff,
-      emissiveIntensity: 0.9,
+      color: 0x34314a,
+      roughness: 0.28,
+      metalness: 0.8,
+      emissive: 0x8c42ff,
+      emissiveIntensity: 1.0,
     })
     const shardMat = new THREE.MeshStandardMaterial({
-      color: 0x3d1a6e,
-      roughness: 0.2,
+      color: 0x5a239c,
+      roughness: 0.18,
       metalness: 0.4,
-      emissive: 0xb957ff,
-      emissiveIntensity: 2.2,
+      emissive: 0xc36bff,
+      emissiveIntensity: 2.3,
       flatShading: true,
     })
     this.crystalMat = crystalMat
@@ -131,6 +131,37 @@ export class Hive {
     this.shardMesh = new THREE.Mesh(mergeGeometries(shardGeos), shardMat)
     this.shardMesh.castShadow = true
     this.shardPivot.add(this.shardMesh)
+
+    // crystalline crown: faceted obelisks orbiting the heart crystal
+    this.crownPivot = new THREE.Group()
+    this.group.add(this.crownPivot)
+    {
+      const darkCrown = []
+      const brightCrown = []
+      const spikeGeo = new THREE.ConeGeometry(0.3, 1.95, 5)
+      for (let k = 0; k < 6; k++) {
+        const a = (k / 6) * Math.PI * 2 + 0.25
+        const r = 1.18 + (k % 2) * 0.3
+        const isBright = k % 2 === 0
+        const target = isBright ? brightCrown : darkCrown
+        // base crystal (pointing up) and an inverted anchor crystal below
+        target.push(
+          bakeGeo(spikeGeo, Math.cos(a) * r, 0.25 + (k % 3) * 0.22, Math.sin(a) * r, Math.sin(a) * -0.55, a, Math.cos(a) * 0.55, 0.95 + (k % 2) * 0.25, 0.9 + (k % 3) * 0.18, 0.95),
+        )
+        target.push(
+          bakeGeo(spikeGeo, Math.cos(a) * r * 0.92, -0.95, Math.sin(a) * r * 0.92, Math.PI + Math.sin(a) * -0.35, a, Math.cos(a) * 0.35, 0.72, 0.72, 0.72),
+        )
+      }
+      const crownMesh = new THREE.Mesh(mergeGeometries(darkCrown), crystalMat)
+      crownMesh.castShadow = true
+      this.crownPivot.add(crownMesh)
+      const crownBright = new THREE.Mesh(mergeGeometries(brightCrown), shardMat)
+      crownBright.castShadow = true
+      this.crownPivot.add(crownBright)
+      for (const g of darkCrown) g.dispose()
+      for (const g of brightCrown) g.dispose()
+      spikeGeo.dispose()
+    }
 
     // rotating ring assembly
     this.ringPivotA = new THREE.Group()
@@ -270,6 +301,8 @@ export class Hive {
     this.corePivot.rotation.y += dt * (0.8 + zap * 5)
     this.inner.rotation.y -= dt * 1.8
     this.shardPivot.rotation.y -= dt * 0.75
+    this.crownPivot.rotation.y -= dt * (0.34 + zap * 2.2)
+    this.crownPivot.position.y = Math.sin(elapsed * 1.3 + this.id) * 0.12
     this.ringPivotA.rotation.y += dt * 0.85
     this.ringPivotB.rotation.y -= dt * 0.6
     if (this.shardMesh) this.shardMesh.position.y = Math.sin(elapsed * 2.2) * 0.35
@@ -326,25 +359,87 @@ export class Drone {
     game.scene.add(this.group)
 
     this.bodyMat = new THREE.MeshStandardMaterial({
-      color: 0x1a0b2e,
-      roughness: 0.35,
-      metalness: 0.55,
-      emissive: 0x5c1bb5,
-      emissiveIntensity: 0.9,
+      color: 0x2c164e,
+      roughness: 0.3,
+      metalness: 0.5,
+      emissive: 0x6c25d8,
+      emissiveIntensity: 1.0,
       flatShading: true,
     })
     this.finMat = new THREE.MeshStandardMaterial({
-      color: 0x0c0616,
-      roughness: 0.4,
+      color: 0x1a0c2c,
+      roughness: 0.36,
       metalness: 0.5,
-      emissive: 0x3d0d70,
-      emissiveIntensity: 0.7,
+      emissive: 0x531699,
+      emissiveIntensity: 0.85,
       flatShading: true,
     })
+    const armorMat = new THREE.MeshStandardMaterial({
+      color: 0xa595d2,
+      roughness: 0.24,
+      metalness: 0.78,
+      emissive: 0x3e1e82,
+      emissiveIntensity: 0.65,
+      flatShading: true,
+    })
+    const frameMat = new THREE.MeshStandardMaterial({ color: 0x1b122c, roughness: 0.36, metalness: 0.72 })
     const body = new THREE.Mesh(new THREE.IcosahedronGeometry(0.82, 1), this.bodyMat)
     body.scale.set(1.0, 0.82, 1.05)
     body.castShadow = true
     this.group.add(body)
+
+    // Layered beetle-like carapace, dorsal crest, side pods and stinger.
+    const shell = new THREE.Mesh(new THREE.SphereGeometry(0.9, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.6), armorMat)
+    shell.rotation.x = -0.5
+    shell.scale.set(1.02, 0.86, 1.06)
+    shell.position.set(0, 0.08, -0.1)
+    shell.castShadow = true
+    this.group.add(shell)
+    const brow = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.075, 6, 18, Math.PI * 1.15), armorMat)
+    brow.rotation.set(Math.PI / 2, 0, -Math.PI * 0.575)
+    brow.position.set(0, 0.22, 0.6)
+    brow.scale.set(1.25, 0.9, 1)
+    this.group.add(brow)
+    const dorsalGeos = []
+    for (let k = 0; k < 4; k++) {
+      dorsalGeos.push(
+        bakeGeo(new THREE.ConeGeometry(0.17, 0.86 - k * 0.08, 5), 0, 0.64 - k * 0.03, -0.02 - k * 0.26, -0.75 - k * 0.1, 0, 0, 0.9, 1, 1),
+      )
+    }
+    const dorsal = new THREE.Mesh(mergeGeometries(dorsalGeos), armorMat)
+    dorsal.castShadow = true
+    this.group.add(dorsal)
+    for (const sd of [-1, 1]) {
+      const pod = new THREE.Mesh(new THREE.SphereGeometry(0.34, 10, 8), frameMat)
+      pod.position.set(sd * 0.86, -0.02, -0.08)
+      pod.scale.set(0.62, 0.9, 1.55)
+      pod.rotation.y = sd * 0.3
+      this.group.add(pod)
+      const podGlow = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff6be6, toneMapped: false }))
+      podGlow.position.set(sd * 0.84, 0.03, 0.4)
+      this.group.add(podGlow)
+      // swept antenna fins
+      const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.045, 0.75, 5), armorMat)
+      ant.position.set(sd * 0.34, 0.7, 0.1)
+      ant.rotation.set(0.35, 0, sd * -0.55)
+      this.group.add(ant)
+    }
+    const stinger = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.95, 6), armorMat)
+    stinger.position.set(0, -0.06, -1.12)
+    stinger.rotation.x = -Math.PI / 2 - 0.16
+    this.group.add(stinger)
+    // orbital rotor ring
+    this.rotor = new THREE.Group()
+    const rotorRing = new THREE.Mesh(new THREE.TorusGeometry(1.28, 0.045, 6, 32), frameMat)
+    rotorRing.rotation.x = Math.PI / 2
+    this.rotor.add(rotorRing)
+    for (let k = 0; k < 3; k++) {
+      const blade = new THREE.Mesh(new THREE.BoxGeometry(2.52, 0.035, 0.13), armorMat)
+      blade.rotation.y = (k / 3) * Math.PI
+      this.rotor.add(blade)
+    }
+    this.rotor.position.z = -0.05
+    this.group.add(this.rotor)
 
     this.finRing = new THREE.Group()
     this.finRing.position.z = -0.15
@@ -381,6 +476,15 @@ export class Drone {
     eye.position.set(0, 0.08, 0.74)
     this.group.add(eye)
     this.eye = eye
+    // dark faceted eye socket + slit pupil
+    const socket = new THREE.Mesh(new THREE.SphereGeometry(0.36, 12, 8), frameMat)
+    socket.scale.set(1.32, 0.72, 0.55)
+    socket.position.set(0, 0.08, 0.64)
+    this.group.add(socket)
+    this.pupil = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), new THREE.MeshBasicMaterial({ color: 0x220a30, toneMapped: false }))
+    this.pupil.scale.set(0.3, 1.05, 0.35)
+    this.pupil.position.set(0, 0.08, 0.9)
+    this.group.add(this.pupil)
 
     const eyeGlow = makeGlowSprite(this.glowTex, 0xff4fe0, 2.6, 0.8)
     eyeGlow.position.set(0, 0.08, 0.95)
@@ -516,15 +620,18 @@ export class Drone {
     }
 
     this.finRing.rotation.z += dt * (1.4 + Math.abs(this.vel.x) * 0.05)
+    this.rotor.rotation.y += dt * (3.6 + Math.abs(this.vel.x) * 0.12)
     this.flash = Math.max(0, this.flash - dt * 4)
-    this.bodyMat.emissiveIntensity = 0.9 + this.flash * 3
+    this.bodyMat.emissiveIntensity = 1.0 + this.flash * 3
     if (this.charging > 0) {
       this.eyeGlow.material.opacity = 0.9
       this.eye.scale.set(1.25 + (0.48 - this.charging) * 1.3, 0.62 + (0.48 - this.charging) * 0.7, 0.5)
+      this.pupil.scale.set(0.3 + (0.48 - this.charging) * 0.5, 1.05, 0.35)
     } else {
       this.eyeGlow.scale.setScalar(2.5 + Math.sin(elapsed * 6 + this.bob) * 0.3)
       this.eyeGlow.material.opacity = 0.75
       this.eye.scale.set(1.25, 0.62, 0.5)
+      this.pupil.scale.set(0.3, 1.05, 0.35)
     }
     this.glow.material.opacity = 0.32 + Math.sin(elapsed * 4 + this.bob) * 0.06 + this.flash * 0.3
   }
@@ -686,27 +793,35 @@ export class Boss {
 
   _build() {
     const symbiote = new THREE.MeshStandardMaterial({
-      color: 0x140916,
-      roughness: 0.32,
-      metalness: 0.38,
-      emissive: 0x4a0718,
-      emissiveIntensity: 0.75,
+      color: 0x180b15,
+      roughness: 0.3,
+      metalness: 0.34,
+      emissive: 0x460816,
+      emissiveIntensity: 0.6,
       flatShading: true,
     })
     const symbioteRed = new THREE.MeshStandardMaterial({
-      color: 0x3a0718,
-      roughness: 0.28,
-      metalness: 0.32,
-      emissive: 0xbd1030,
-      emissiveIntensity: 1.25,
+      color: 0x5c0c22,
+      roughness: 0.26,
+      metalness: 0.28,
+      emissive: 0xc91436,
+      emissiveIntensity: 0.95,
       flatShading: true,
     })
     const tendrilMat = new THREE.MeshStandardMaterial({
-      color: 0x220812,
-      roughness: 0.3,
-      metalness: 0.35,
-      emissive: 0x9a0b28,
-      emissiveIntensity: 0.95,
+      color: 0x2a0714,
+      roughness: 0.28,
+      metalness: 0.3,
+      emissive: 0x8e0b27,
+      emissiveIntensity: 0.8,
+      flatShading: true,
+    })
+    const crystalMat = new THREE.MeshStandardMaterial({
+      color: 0xff4666,
+      roughness: 0.14,
+      metalness: 0.22,
+      emissive: 0xff2148,
+      emissiveIntensity: 2.5,
       flatShading: true,
     })
     const eyeMat = new THREE.MeshBasicMaterial({ color: 0xffeef2, toneMapped: false })
@@ -719,7 +834,7 @@ export class Boss {
       emissiveIntensity: 0.55,
       flatShading: true,
     })
-    this.mats = { symbiote, symbioteRed, tendrilMat, eyeMat, mouthMat }
+    this.mats = { symbiote, symbioteRed, tendrilMat, crystalMat, eyeMat, mouthMat }
 
     this.rig = new THREE.Group()
     this.group.add(this.rig)
@@ -787,6 +902,33 @@ export class Boss {
     emblem.position.set(0, 4.2, 1.68)
     emblem.castShadow = false
     this.rig.add(emblem)
+
+    // Exposed burning core in the sternum + jagged crystal growths.
+    this.chestCore = new THREE.Mesh(new THREE.OctahedronGeometry(0.36, 0), crystalMat)
+    this.chestCore.position.set(0, 4.18, 1.88)
+    this.chestCore.scale.set(0.86, 1.45, 0.55)
+    this.rig.add(this.chestCore)
+    const growthGeos = []
+    const growthGeo = new THREE.OctahedronGeometry(0.34, 0)
+    const growAt = (x, y, z, rx, ry, rz, sx, sy, sz) => growthGeos.push(bakeGeo(growthGeo, x, y, z, rx, ry, rz, sx, sy, sz))
+    // spine ridge running down the back
+    for (let k = 0; k < 6; k++) {
+      const y = 5.25 - k * 0.46
+      growAt((k % 2 === 0 ? 1 : -1) * 0.16, y, -1.42 + Math.abs(k - 2.5) * 0.13, -0.65 - k * 0.05, 0, (k - 2.5) * -0.24, 0.7, 1.5, 0.7)
+    }
+    // flank ribs / shards
+    for (const sd of [-1, 1]) {
+      growAt(sd * 1.68, 4.55, 0.5, 0, 0, sd * 0.95, 0.5, 1.15, 0.6)
+      growAt(sd * 1.74, 4.06, 0.42, 0, 0, sd * 1.1, 0.55, 1.1, 0.6)
+      growAt(sd * 1.2, 5.3, 0.05, -0.2, 0, sd * 0.62, 0.72, 1.35, 0.72)
+      growAt(sd * 2.28, 5.34, -0.1, 0, 0, sd * 0.75, 0.62, 1.4, 0.62)
+      growAt(sd * 1.6, 2.55, 0.36, 0, 0, sd * 1.15, 0.5, 1.0, 0.5)
+    }
+    growthGeo.dispose()
+    const growthMesh = new THREE.Mesh(mergeGeometries(growthGeos), crystalMat)
+    for (const g of growthGeos) g.dispose()
+    growthMesh.castShadow = true
+    this.rig.add(growthMesh)
 
     /* shoulders and arms */
     this.armPivots = []
@@ -1085,6 +1227,7 @@ export class Boss {
         const c = 1 - Math.max(0, this.charging) / 0.7
         for (const g of this.eyeGlows) g.scale.setScalar(2.6 + c * 3.2 + Math.sin(elapsed * 30) * 0.3)
         this.chestGlow.scale.setScalar(6.5 + c * 4)
+        this.chestCore.scale.set(0.86 + c * 0.26, 1.45 + c * 0.4, 0.55 + c * 0.18)
         if (this.charging <= 0) this.fireVolley(player)
       } else {
         this.attackCd -= dt
@@ -1133,9 +1276,13 @@ export class Boss {
       if (this.charging <= 0) g.scale.setScalar(2.7 + Math.sin(elapsed * 7) * 0.25 + f * 1.5)
       g.material.opacity = 0.72
     })
-    if (this.charging <= 0) this.chestGlow.scale.setScalar(6.5 + Math.sin(elapsed * 3) * 0.6 + f * 2)
+    if (this.charging <= 0) {
+      this.chestGlow.scale.setScalar(6.5 + Math.sin(elapsed * 3) * 0.6 + f * 2)
+      this.chestCore.scale.set(0.86 + Math.sin(elapsed * 3) * 0.05, 1.45 + Math.sin(elapsed * 3) * 0.08, 0.55)
+    }
     this.chestGlow.material.opacity = 0.32 + f * 0.35
     this.chestGlow.material.color.setHex(this.phase2 ? 0xff1f3f : 0xff2a4d)
+    this.mats.crystalMat.emissiveIntensity = 2.3 + (this.phase2 ? 0.9 : 0) + Math.sin(elapsed * 5) * 0.35 + f * 3.5
 
     this.center.set(this.group.position.x, this.group.position.y + 3.9, this.group.position.z)
 
@@ -1156,8 +1303,8 @@ export class Boss {
 }
 
 function symbioteEmissive(boss, f) {
-  boss.mats.symbiote.emissive.setRGB(0.29 + f * 0.5, 0.027, 0.094)
-  boss.mats.symbiote.emissiveIntensity = 0.75 + f * 2.3
-  boss.mats.symbioteRed.emissiveIntensity = 1.25 + f * 3.2
-  boss.mats.tendrilMat.emissiveIntensity = 0.95 + f * 2.0
+  boss.mats.symbiote.emissive.setRGB(0.28 + f * 0.5, 0.03, 0.09)
+  boss.mats.symbiote.emissiveIntensity = 0.6 + f * 2.3
+  boss.mats.symbioteRed.emissiveIntensity = 0.95 + f * 3.2
+  boss.mats.tendrilMat.emissiveIntensity = 0.8 + f * 2.0
 }

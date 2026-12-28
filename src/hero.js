@@ -154,6 +154,9 @@ export class HeroModel {
 
     this.time = 0
     this.damageFlash = 0
+    this.prevMode = 'menu'
+    this.wasAir = false
+    this.landT = 0
     this.pose = {}
     this.target = {}
     for (const k of POSE_KEYS) {
@@ -171,46 +174,48 @@ export class HeroModel {
   }
 
   _build() {
-    const redTex = makeWebFabricTexture('#d51f2f')
+    const redTex = makeWebFabricTexture('#e01f33')
     const blueTex = makeSuitBlueTexture()
+    redTex.repeat.set(1.4, 1.4)
+    blueTex.repeat.set(2, 2)
     const red = new THREE.MeshStandardMaterial({
       map: redTex,
       color: 0xffffff,
-      roughness: 0.36,
-      metalness: 0.22,
-      emissive: 0x3a0409,
-      emissiveIntensity: 0.55,
+      roughness: 0.32,
+      metalness: 0.16,
+      emissive: 0x240207,
+      emissiveIntensity: 0.35,
     })
     const blue = new THREE.MeshStandardMaterial({
       map: blueTex,
       color: 0xffffff,
-      roughness: 0.38,
-      metalness: 0.34,
-      emissive: 0x03102e,
-      emissiveIntensity: 0.6,
-    })
-    const dark = new THREE.MeshStandardMaterial({ color: 0x0b0e1a, roughness: 0.42, metalness: 0.55 })
-    const metal = new THREE.MeshStandardMaterial({
-      color: 0xc3ccdf,
-      roughness: 0.22,
-      metalness: 0.95,
-      emissive: 0x1a2233,
+      roughness: 0.34,
+      metalness: 0.2,
+      emissive: 0x020b24,
       emissiveIntensity: 0.35,
+    })
+    const dark = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.4, metalness: 0.5 })
+    const metal = new THREE.MeshStandardMaterial({
+      color: 0xd5deea,
+      roughness: 0.2,
+      metalness: 0.92,
+      emissive: 0x1a2233,
+      emissiveIntensity: 0.25,
     })
     const eyeWhite = new THREE.MeshStandardMaterial({
       color: 0xffffff,
       emissive: 0xffffff,
-      emissiveIntensity: 1.55,
-      roughness: 0.18,
+      emissiveIntensity: 0.72,
+      roughness: 0.16,
       metalness: 0.05,
       side: THREE.DoubleSide,
     })
-    const eyeBlack = new THREE.MeshBasicMaterial({ color: 0x05060a, side: THREE.DoubleSide, toneMapped: false })
+    const eyeBlack = new THREE.MeshBasicMaterial({ color: 0x080a10, side: THREE.DoubleSide, toneMapped: false })
     const emblem = new THREE.MeshStandardMaterial({
-      map: makeSpiderEmblemTexture('#100a16'),
+      map: makeSpiderEmblemTexture('#0d0814'),
       transparent: true,
       alphaTest: 0.22,
-      roughness: 0.5,
+      roughness: 0.45,
       metalness: 0.1,
       side: THREE.DoubleSide,
     })
@@ -219,11 +224,17 @@ export class HeroModel {
     /* ---------------- pelvis, abdomen & belt ---------------- */
     {
       const b = new PartBuilder()
-      b.add('blue', new RoundedBoxGeometry(0.365, 0.22, 0.255, 3, 0.085), M(0, 0.995, 0))
-      b.add('blue', new RoundedBoxGeometry(0.33, 0.18, 0.235, 3, 0.08), M(0, 1.075, 0))
-      b.add('red', new RoundedBoxGeometry(0.405, 0.058, 0.275, 2, 0.026), M(0, 1.085, 0))
-      b.add('dark', new THREE.BoxGeometry(0.085, 0.05, 0.028), M(0, 1.085, 0.147))
-      b.add('metal', new THREE.BoxGeometry(0.04, 0.03, 0.02), M(0, 1.085, 0.16))
+      b.add('blue', new RoundedBoxGeometry(0.35, 0.22, 0.245, 3, 0.085), M(0, 0.985, 0))
+      b.add('blue', new RoundedBoxGeometry(0.315, 0.18, 0.225, 3, 0.08), M(0, 1.075, 0))
+      // red web-patterned belt wrapping the hips
+      b.add('red', new RoundedBoxGeometry(0.378, 0.062, 0.262, 2, 0.028), M(0, 1.082, 0))
+      for (const sx of [-1, 0, 1]) b.add('red', new THREE.BoxGeometry(0.075, 0.034, 0.02), M(sx * 0.105, 1.082, sx === 0 ? 0.134 : 0.13, 0, 0, sx * (sx === 0 ? 0 : -0.08)))
+      b.add('dark', new THREE.BoxGeometry(0.09, 0.052, 0.028), M(0, 1.082, 0.139))
+      b.add('metal', new THREE.BoxGeometry(0.04, 0.03, 0.02), M(0, 1.082, 0.154))
+      // hip caps blend the legs into the pelvis
+      for (const sx of [-1, 1]) {
+        b.add('blue', new THREE.SphereGeometry(0.118, 14, 10), M(sx * 0.138, 0.96, 0, 0, 0, 0, 0.95, 1.0, 1.02))
+      }
       b.build(this.body, this.materials)
     }
 
@@ -233,62 +244,75 @@ export class HeroModel {
     this.body.add(this.upper)
     {
       const b = new PartBuilder()
-      // sculpted V-taper torso (red) built from a lathe profile, flattened front-to-back
+      // Athletic V-taper torso built from a lathe profile, flattened front-to-back.
       const profile = [
-        [0.12, 1.09],
-        [0.185, 1.12],
-        [0.225, 1.2],
-        [0.272, 1.3],
-        [0.315, 1.42],
-        [0.325, 1.5],
-        [0.29, 1.575],
-        [0.205, 1.635],
-        [0.105, 1.675],
+        [0.105, 1.115],
+        [0.168, 1.145],
+        [0.192, 1.21],
+        [0.225, 1.3],
+        [0.278, 1.4],
+        [0.305, 1.48],
+        [0.292, 1.545],
+        [0.225, 1.612],
+        [0.13, 1.655],
+        [0.085, 1.67],
       ].map(([r, y]) => new THREE.Vector2(r, y - 1.12))
-      b.add('red', new THREE.LatheGeometry(profile, 22), M(0, 0, 0, 0, 0, 0, 1.05, 1, 0.68))
+      b.add('red', new THREE.LatheGeometry(profile, 28), M(0, 0, 0, 0, 0, 0, 0.99, 1.03, 0.67))
 
-      // pecs & traps
+      // Sculpted pectorals + trapezius shelf.
       for (const sx of [-1, 1]) {
-        b.add('red', new THREE.SphereGeometry(0.15, 16, 12), M(sx * 0.135, 0.295, 0.135, 0, 0, 0, 1.0, 0.72, 0.52))
-        b.add('red', new THREE.SphereGeometry(0.13, 14, 10), M(sx * 0.105, 0.5, -0.02, 0, 0, sx * 0.25, 1.15, 0.55, 0.78))
+        b.add('red', new THREE.SphereGeometry(0.148, 18, 14), M(sx * 0.126, 0.335, 0.128, 0.08, sx * 0.1, 0, 1.03, 0.72, 0.52))
+        b.add('red', new THREE.SphereGeometry(0.122, 16, 12), M(sx * 0.108, 0.515, -0.018, 0, 0, sx * 0.3, 1.16, 0.5, 0.8))
+        // abdominal ridge hints under the web pattern
+        b.add('red', new THREE.SphereGeometry(0.07, 12, 10), M(sx * 0.065, 0.12, 0.112, 0, 0, 0, 1.0, 0.78, 0.4))
+        b.add('red', new THREE.SphereGeometry(0.072, 12, 10), M(sx * 0.065, 0.01, 0.108, 0, 0, 0, 1.0, 0.78, 0.4))
       }
-      // neck
-      b.add('red', new THREE.CylinderGeometry(0.085, 0.108, 0.16, 14), M(0, 0.55, 0))
+      // Neck with a subtle sternomastoid taper.
+      b.add('red', new THREE.CylinderGeometry(0.076, 0.102, 0.17, 16), M(0, 0.558, 0.008))
+      b.add('red', new THREE.SphereGeometry(0.09, 14, 10), M(0, 0.53, -0.02, 0, 0, 0, 1.25, 0.5, 0.9))
 
-      // blue ribcage / lat panels hugging the sides of the red torso
+      // Blue ribcage / lat panels hugging both flanks.
       for (const sx of [-1, 1]) {
-        b.add('blue', new THREE.SphereGeometry(0.1, 14, 12), M(sx * 0.288, 0.22, -0.012, 0, 0, 0, 0.58, 1.78, 1.58))
-        b.add('blue', new THREE.SphereGeometry(0.09, 12, 10), M(sx * 0.305, 0.34, 0, 0, 0, 0, 0.56, 0.98, 1.24))
+        b.add('blue', new THREE.SphereGeometry(0.1, 16, 14), M(sx * 0.268, 0.225, -0.006, 0, 0, sx * 0.04, 0.6, 1.86, 1.42))
+        b.add('blue', new THREE.SphereGeometry(0.09, 14, 12), M(sx * 0.281, 0.37, 0.004, 0, 0, sx * 0.05, 0.56, 0.98, 1.14))
+        b.add('blue', new THREE.SphereGeometry(0.07, 12, 10), M(sx * 0.225, 0.47, 0.012, 0, 0, sx * 0.2, 0.6, 1.05, 1.12))
       }
 
-      // spider emblems front & back
-      b.add('emblem', new THREE.PlaneGeometry(0.29, 0.29), M(0, 0.34, 0.224))
-      b.add('emblem', new THREE.PlaneGeometry(0.34, 0.34), M(0, 0.35, -0.231, 0, Math.PI, 0))
+      // Spider emblems front & back, large and clean.
+      b.add('emblem', new THREE.PlaneGeometry(0.29, 0.29), M(0, 0.335, 0.2185))
+      b.add('emblem', new THREE.PlaneGeometry(0.36, 0.36), M(0, 0.35, -0.224, 0, Math.PI, 0))
       b.build(this.upper, this.materials)
     }
 
     /* ---------------- head ---------------- */
     this.head = new THREE.Group()
-    this.head.position.set(0, 0.72, 0.008)
+    this.head.position.set(0, 0.725, 0.01)
     this.upper.add(this.head)
     {
       const b = new PartBuilder()
-      b.add('red', new THREE.SphereGeometry(0.198, 26, 20), M(0, 0, 0, 0, 0, 0, 0.93, 1.06, 0.99))
-      b.add('red', new THREE.SphereGeometry(0.13, 16, 12), M(0, -0.1, 0.044, 0, 0, 0, 0.92, 0.88, 0.95))
-      // subtle cheek/brow definition
-      b.add('red', new THREE.SphereGeometry(0.1, 14, 10), M(0, -0.02, 0.096, 0, 0, 0, 1.4, 0.62, 0.55))
+      const HX = 0.92
+      const HY = 1.075
+      const HZ = 0.985
+      const R = 0.19
+      b.add('red', new THREE.SphereGeometry(R, 32, 24), M(0, 0, 0, 0, 0, 0, HX, HY, HZ))
+      // Jaw and cheek planes for a sculpted mask instead of a plain ball.
+      b.add('red', new THREE.SphereGeometry(0.128, 18, 14), M(0, -0.096, 0.042, 0.12, 0, 0, 0.86, 0.86, 0.94))
+      b.add('red', new THREE.SphereGeometry(0.095, 16, 12), M(0, -0.026, 0.094, -0.05, 0, 0, 1.38, 0.6, 0.55))
+      for (const sx of [-1, 1]) {
+        b.add('red', new THREE.SphereGeometry(0.06, 12, 10), M(sx * 0.092, -0.06, 0.085, 0, sx * 0.4, 0, 0.85, 1.0, 0.7))
+        // temple planes
+        b.add('red', new THREE.SphereGeometry(0.055, 12, 10), M(sx * 0.135, 0.03, 0.03, 0, 0, 0, 0.62, 1.12, 0.9))
+      }
       b.build(this.head, this.materials)
 
-      const eyeParams = { rx: 0.198 * 0.93, ry: 0.198 * 1.06, rz: 0.198 * 0.99, yOff: 0.036 }
+      const eyeParams = { rx: R * HX, ry: R * HY, rz: R * HZ, yOff: 0.034 }
       const eyeGroup = new THREE.Group()
       this.head.add(eyeGroup)
       const whiteGeos = []
       const blackGeos = []
       for (const sign of [-1, 1]) {
-        blackGeos.push(
-          makeConformedEye(sign, 0.016, { ...eyeParams, lift: 0.0028 }),
-        )
-        whiteGeos.push(makeConformedEye(sign, 0, { ...eyeParams, lift: 0.0055 }))
+        blackGeos.push(makeConformedEye(sign, 0.017, { ...eyeParams, lift: 0.0026 }))
+        whiteGeos.push(makeConformedEye(sign, 0, { ...eyeParams, lift: 0.0054 }))
       }
       const rim = new THREE.Mesh(mergeGeometries(blackGeos), eyeBlack)
       rim.castShadow = false
@@ -303,14 +327,18 @@ export class HeroModel {
     /* ---------------- arms ---------------- */
     const makeArm = (sign) => {
       const pivot = new THREE.Group()
-      pivot.position.set(sign * 0.335, 0.395, 0)
+      pivot.position.set(sign * 0.305, 0.39, 0)
       this.upper.add(pivot)
       {
         const b = new PartBuilder()
-        b.add('red', new THREE.SphereGeometry(0.116, 16, 12), M(0, 0.012, 0, 0, 0, 0, 1.06, 0.98, 1.06))
-        b.add('blue', limb(0.085, 0.36), M(0, 0, 0))
-        b.add('blue', new THREE.SphereGeometry(0.095, 14, 10), M(0, -0.145, 0.028, 0, 0, 0, 0.95, 1.25, 0.95))
-        b.add('blue', new THREE.SphereGeometry(0.085, 14, 10), M(0, -0.16, -0.03, 0, 0, 0, 0.95, 1.3, 0.9))
+        // red deltoid cap over a blue upper arm
+        b.add('red', new THREE.SphereGeometry(0.107, 18, 14), M(sign * 0.012, 0.012, 0, 0, 0, 0, 1.04, 1.0, 1.04))
+        b.add('red', new THREE.SphereGeometry(0.072, 14, 10), M(sign * 0.05, 0.0, 0, 0, 0, sign * -0.2, 0.72, 1.1, 0.98))
+        b.add('blue', limb(0.078, 0.345), M(0, 0, 0))
+        b.add('blue', new THREE.SphereGeometry(0.088, 16, 12), M(0, -0.145, 0.026, 0, 0, 0, 0.94, 1.3, 0.95))
+        b.add('blue', new THREE.SphereGeometry(0.078, 14, 10), M(0, -0.16, -0.028, 0, 0, 0, 0.94, 1.32, 0.9))
+        // blue armband seam near the elbow
+        b.add('blue', new THREE.CylinderGeometry(0.079, 0.074, 0.04, 14), M(0, -0.29, 0))
         b.build(pivot, this.materials)
       }
 
@@ -319,18 +347,28 @@ export class HeroModel {
       pivot.add(elbow)
       {
         const b = new PartBuilder()
-        b.add('red', new THREE.SphereGeometry(0.086, 14, 12), M(0, 0, 0))
-        b.add('red', new THREE.CylinderGeometry(0.088, 0.074, 0.29, 14), M(0, -0.165, 0))
-        b.add('red', new THREE.SphereGeometry(0.074, 12, 10), M(0, -0.305, 0))
-        b.add('red', new THREE.SphereGeometry(0.082, 14, 10), M(0, -0.1, 0.015, 0, 0, 0, 0.95, 1.15, 0.95))
-        // slim web-shooter band + muzzle
-        b.add('metal', new THREE.CylinderGeometry(0.095, 0.096, 0.052, 16), M(0, -0.235, 0))
-        b.add('dark', new THREE.CylinderGeometry(0.097, 0.097, 0.014, 16), M(0, -0.235, 0))
-        b.add('metal', new THREE.CylinderGeometry(0.02, 0.026, 0.07, 8), M(0, -0.235, 0.09, Math.PI / 2, 0, 0))
-        b.add('dark', new THREE.CylinderGeometry(0.011, 0.011, 0.078, 8), M(0, -0.235, 0.092, Math.PI / 2, 0, 0))
-        // glove fist + thumb
-        b.add('red', new THREE.SphereGeometry(0.096, 14, 12), M(0, -0.375, 0.008, 0, 0, 0, 0.9, 1.02, 1.0))
-        b.add('red', new THREE.SphereGeometry(0.038, 10, 8), M(-sign * 0.062, -0.355, 0.06, 0, 0, 0, 0.85, 1.45, 0.95))
+        b.add('red', new THREE.SphereGeometry(0.081, 16, 12), M(0, 0, 0))
+        // Tapered red forearm with extensor bulge.
+        b.add('red', new THREE.CylinderGeometry(0.082, 0.066, 0.285, 16), M(0, -0.162, 0))
+        b.add('red', new THREE.SphereGeometry(0.071, 14, 10), M(0, -0.3, 0))
+        b.add('red', new THREE.SphereGeometry(0.076, 14, 10), M(0, -0.1, 0.014, 0, 0, 0, 0.94, 1.18, 0.96))
+        // Slim web-shooter band + muzzle.
+        b.add('metal', new THREE.CylinderGeometry(0.083, 0.085, 0.055, 18), M(0, -0.238, 0))
+        b.add('dark', new THREE.CylinderGeometry(0.086, 0.086, 0.016, 18), M(0, -0.238, 0))
+        b.add('metal', new THREE.CylinderGeometry(0.019, 0.025, 0.072, 10), M(0, -0.238, 0.086, Math.PI / 2, 0, 0))
+        b.add('dark', new THREE.CylinderGeometry(0.011, 0.011, 0.08, 10), M(0, -0.238, 0.088, Math.PI / 2, 0, 0))
+        // Glove cuff + fist with knuckle and finger shapes.
+        b.add('red', new THREE.CylinderGeometry(0.072, 0.078, 0.06, 14), M(0, -0.325, 0))
+        b.add('red', new THREE.SphereGeometry(0.09, 16, 12), M(0, -0.375, 0.008, 0.06, 0, 0, 0.86, 1.0, 0.98))
+        // curled fingers on the front of the fist
+        for (let f = 0; f < 4; f++) {
+          const fx = (-0.054 + f * 0.036) * 1.0
+          b.add('red', new THREE.SphereGeometry(0.027, 10, 8), M(fx, -0.418 - (f === 0 || f === 3 ? 0.008 : 0), 0.062, 0.2, 0, 0, 0.86, 1.0, 1.0))
+          b.add('red', new THREE.SphereGeometry(0.023, 10, 8), M(fx, -0.448, 0.036, 0.3, 0, 0, 0.86, 0.95, 0.9))
+        }
+        // thumb tucked across the fingers
+        b.add('red', new THREE.SphereGeometry(0.037, 12, 9), M(-sign * 0.068, -0.36, 0.058, 0, 0, 0, 0.8, 1.42, 0.92))
+        b.add('red', new THREE.SphereGeometry(0.028, 10, 8), M(-sign * 0.045, -0.405, 0.078, 0.3, 0, 0, 0.9, 1.0, 0.9))
         b.build(elbow, this.materials)
       }
 
@@ -351,14 +389,17 @@ export class HeroModel {
     /* ---------------- legs ---------------- */
     const makeLeg = (sign) => {
       const pivot = new THREE.Group()
-      pivot.position.set(sign * 0.152, 0.95, 0)
+      pivot.position.set(sign * 0.146, 0.95, 0)
       this.body.add(pivot)
       {
         const b = new PartBuilder()
-        b.add('blue', new THREE.SphereGeometry(0.128, 16, 12), M(0, 0.005, -0.005, 0, 0, 0, 0.96, 1.0, 1.0))
-        b.add('blue', limb(0.112, 0.46), M(0, 0, 0))
-        b.add('blue', new THREE.SphereGeometry(0.105, 14, 10), M(0, -0.17, 0.022, 0, 0, 0, 0.95, 1.5, 0.9))
-        b.add('blue', new THREE.SphereGeometry(0.095, 14, 10), M(0, -0.18, -0.03, 0, 0, 0, 0.95, 1.45, 0.85))
+        b.add('blue', new THREE.SphereGeometry(0.118, 16, 12), M(0, 0.005, -0.005, 0, 0, 0, 0.95, 1.0, 1.0))
+        b.add('blue', limb(0.104, 0.465), M(0, 0, 0))
+        // quad & hamstring forms
+        b.add('blue', new THREE.SphereGeometry(0.098, 16, 12), M(0, -0.17, 0.022, 0, 0, 0, 0.95, 1.55, 0.9))
+        b.add('blue', new THREE.SphereGeometry(0.088, 14, 10), M(0, -0.18, -0.03, 0, 0, 0, 0.94, 1.46, 0.86))
+        // angled blue-to-red seam just above the knee
+        b.add('blue', new THREE.CylinderGeometry(0.1, 0.094, 0.045, 16), M(0, -0.375, 0))
         b.build(pivot, this.materials)
       }
 
@@ -367,10 +408,13 @@ export class HeroModel {
       pivot.add(knee)
       {
         const b = new PartBuilder()
-        b.add('red', new THREE.SphereGeometry(0.098, 14, 12), M(0, 0, 0.018, 0, 0, 0, 0.95, 0.98, 1.05))
-        b.add('red', new THREE.CylinderGeometry(0.09, 0.066, 0.36, 14), M(0, -0.195, 0))
-        b.add('red', new THREE.SphereGeometry(0.09, 14, 10), M(0, -0.115, -0.028, 0, 0, 0, 0.9, 1.4, 0.95))
-        b.add('red', new THREE.CylinderGeometry(0.104, 0.098, 0.07, 14), M(0, -0.035, 0))
+        b.add('red', new THREE.SphereGeometry(0.092, 16, 12), M(0, 0, 0.018, 0, 0, 0, 0.94, 0.98, 1.04))
+        b.add('red', new THREE.CylinderGeometry(0.086, 0.062, 0.36, 16), M(0, -0.195, 0))
+        // calf muscle
+        b.add('red', new THREE.SphereGeometry(0.088, 16, 12), M(0, -0.115, -0.028, 0, 0, 0, 0.9, 1.44, 0.94))
+        // ribbed ankle cuff
+        b.add('red', new THREE.CylinderGeometry(0.101, 0.094, 0.072, 16), M(0, -0.042, 0))
+        b.add('red', new THREE.CylinderGeometry(0.071, 0.066, 0.055, 14), M(0, -0.345, 0))
         b.build(knee, this.materials)
       }
 
@@ -379,9 +423,13 @@ export class HeroModel {
       knee.add(ankle)
       {
         const b = new PartBuilder()
-        b.add('red', new RoundedBoxGeometry(0.165, 0.105, 0.3, 3, 0.05), M(0, -0.026, 0.062))
-        b.add('red', new THREE.SphereGeometry(0.08, 14, 10), M(0, -0.024, 0.194, 0, 0, 0, 0.98, 0.66, 0.82))
-        b.add('dark', new RoundedBoxGeometry(0.174, 0.036, 0.32, 2, 0.016), M(0, -0.076, 0.062))
+        b.add('red', new RoundedBoxGeometry(0.16, 0.105, 0.295, 3, 0.05), M(0, -0.024, 0.062))
+        b.add('red', new THREE.SphereGeometry(0.08, 16, 12), M(0, -0.024, 0.194, 0, 0, 0, 0.96, 0.64, 0.86))
+        // toe cap seam
+        b.add('red', new THREE.BoxGeometry(0.14, 0.022, 0.03), M(0, 0.02, 0.15, -0.25, 0, 0))
+        // dark rubber sole with tread lip
+        b.add('dark', new RoundedBoxGeometry(0.17, 0.034, 0.315, 2, 0.015), M(0, -0.078, 0.062))
+        b.add('dark', new THREE.BoxGeometry(0.155, 0.018, 0.045), M(0, -0.082, 0.202))
         b.build(ankle, this.materials)
       }
       return { pivot, knee, ankle, foot: ankle }
@@ -431,7 +479,54 @@ export class HeroModel {
     const bank = state.bank || 0
     const clamp = THREE.MathUtils.clamp
 
-    if (mode === 'idle' || mode === 'menu') {
+    // Landing anticipation / squash: trigger once when coming back to the ground.
+    const grounded = state.grounded !== false
+    if (!grounded) {
+      this.wasAir = true
+    } else {
+      if (this.wasAir && (this.prevMode === 'air' || this.prevMode === 'swing')) this.landT = 1
+      this.wasAir = false
+    }
+    this.landT = Math.max(0, this.landT - dt * 4.4)
+    const land = this.landT > 0 ? Math.sin(this.landT * Math.PI) * this.landT : 0
+
+    if (mode === 'menu') {
+      // Title-screen hero pose: weight on the back foot, web-shooter fist raised
+      // and ready, free hand relaxed; breathing and a slow confident sway.
+      const breathe = Math.sin(t * 1.75)
+      const sway = Math.sin(t * 0.52)
+      const flex = Math.sin(t * 1.75 + 0.6)
+      T.rigX = 0.018
+      T.rigY = 0.14 + sway * 0.035
+      T.rigZ = -0.022 + sway * 0.018
+      T.rigYPos = breathe * 0.013 - 0.024
+      T.upperX = 0.026 + breathe * 0.014
+      T.upperY = -0.08 - sway * 0.03
+      T.headX = -0.035 + Math.sin(t * 0.7) * 0.02
+      T.headY = 0.1 + Math.sin(t * 0.45) * 0.085 - T.rigY * 0.7
+      T.headZ = 0.025
+      // relaxed left arm with a little elbow sway
+      T.armLx = 0.12 + breathe * 0.025
+      T.armLy = 0.06
+      T.armLz = -0.27
+      T.elbL = -0.5 + sway * 0.045
+      // right arm cocked at chest height, web-shooter aimed forward
+      T.armRx = -0.7 + breathe * 0.02
+      T.armRy = -0.12
+      T.armRz = 0.36
+      T.elbR = -1.62 + flex * 0.055
+      // wide heroic stance; heel of the back foot slightly lifted
+      T.legLx = -0.075 + sway * 0.012
+      T.legLy = -0.05
+      T.legLz = -0.165 - sway * 0.012
+      T.kneeL = 0.17
+      T.footL = -0.03 + Math.max(0, sway) * 0.03
+      T.legRx = 0.11 - sway * 0.012
+      T.legRy = 0.04
+      T.legRz = 0.155 - sway * 0.012
+      T.kneeR = 0.25 + Math.max(0, -sway) * 0.03
+      T.footR = 0.06
+    } else if (mode === 'idle') {
       const breathe = Math.sin(t * 1.9)
       const sway = Math.sin(t * 0.55)
       // relaxed heroic stance with a slow weight shift and scanning head
@@ -722,6 +817,28 @@ export class HeroModel {
       T.footR = 0.02 + crouch * 0.2
     }
 
+    // Landing squash overlay (applied to the target pose only).
+    if (land > 0 && mode !== 'down' && mode !== 'wall') {
+      T.rigYPos -= land * 0.17
+      T.rigX += land * 0.2
+      T.upperX += land * 0.16
+      T.headX -= land * 0.16
+      T.kneeL += land * 0.65
+      T.kneeR += land * 0.55
+      T.legLx -= land * 0.42
+      T.legRx -= land * 0.3
+      T.legLz -= land * 0.06
+      T.legRz += land * 0.06
+      T.footL += land * 0.22
+      T.footR += land * 0.22
+      T.armLx -= land * 0.25
+      T.armRx -= land * 0.25
+      T.armLz -= land * 0.28
+      T.armRz += land * 0.28
+      T.elbL -= land * 0.2
+      T.elbR -= land * 0.2
+    }
+
     let rate = 13
     if (mode === 'strike') rate = 26
     else if (mode === 'run') rate = 17
@@ -734,8 +851,12 @@ export class HeroModel {
       this.pose[key] += (T[key] - this.pose[key]) * k
     }
     const p = this.pose
+    // Subtle squash-and-stretch on landing (keeps the feet planted).
+    const sy = 1 - land * 0.075
+    const sxz = 1 + land * 0.035
+    this.rig.scale.set(sxz, sy, sxz)
     this.rig.rotation.set(p.rigX, p.rigY, p.rigZ)
-    this.rig.position.y = 0.9 + p.rigYPos
+    this.rig.position.y = 0.9 * sy + p.rigYPos
     this.upper.rotation.set(p.upperX, p.upperY, 0)
     this.head.rotation.set(p.headX, p.headY, p.headZ)
     this.armL.rotation.set(p.armLx, p.armLy, p.armLz)
@@ -754,10 +875,11 @@ export class HeroModel {
       this.damageFlash = Math.max(0, this.damageFlash - dt * 3.5)
       const f = this.damageFlash
       const m = this.materials
-      m.red.emissive.setRGB(0.23 + f * 0.9, 0.016, 0.035)
-      m.red.emissiveIntensity = 0.55 + f * 2.2
-      m.blue.emissive.setRGB(0.012 + f * 0.6, 0.04, 0.18)
-      m.blue.emissiveIntensity = 0.6 + f * 1.3
+      m.red.emissive.setRGB(0.14 + f * 0.95, 0.008, 0.027)
+      m.red.emissiveIntensity = 0.35 + f * 2.2
+      m.blue.emissive.setRGB(0.008 + f * 0.6, 0.043, 0.14)
+      m.blue.emissiveIntensity = 0.35 + f * 1.3
     }
+    this.prevMode = mode
   }
 }

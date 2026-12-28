@@ -2,7 +2,7 @@
 
 A complete, playable 3D web-swinging action game built with **Three.js** and **Vite**. Everything — the city, hero, enemies, textures, effects and audio — is generated procedurally at runtime, so there are no external game assets to download.
 
-Five symbiote hives are corrupting a neon-soaked Manhattan at dusk. Swing across the skyline, destroy the drones guarding each hive, purge all five hives and bring down the **Carnage Titan** in Central Park.
+Five symbiote hives are corrupting a sun-drenched Manhattan. Swing across the rooftops and streets of a living open-world city, destroy the drones guarding each hive, purge all five hives and bring down the **Carnage Titan** in Central Park.
 
 ## Run it
 
@@ -35,8 +35,8 @@ npm run preview    # serve the production build
 
 ## Highlights
 
-- Procedural Manhattan: six avenues, merged facade batches, instanced rooftop props, traffic, shop signs, Central Park and a distant skyline.
-- Procedurally animated Spider-Man hero, symbiote hives, drones, projectiles and the two-phase Carnage Titan.
+- Procedural daytime Manhattan: a sunlit island ringed by water, merged facade batches with metre-scaled windows and bright storefronts, instanced rooftop props, moving traffic, pedestrians, birds, street trees, searchlights, Central Park and a two-layer distant skyline.
+- Procedurally modelled and animated Spider-Man hero (idle, run, swing, wall-crawl, air-dash, strike, landing and victory poses), symbiote hives, drones, projectiles and the two-phase Carnage Titan.
 - Web-line rope physics with anchoring, reeling and launch boosts, plus wall-crawling and wall-jumps.
 - Web-strike targeting with a cinematic tween, hit-stop camera kicks, particles and a combo HUD.
 - Fully synthesized WebAudio soundtrack/effects (no audio files).
@@ -49,21 +49,15 @@ Verified in headless Chromium (SwiftShader software rendering, so frame rate is 
 
 | File | Scene |
 | --- | --- |
-| `screenshots/01-menu.png` | Title screen |
+| `screenshots/01-menu.png` | Title screen with animated hero |
 | `screenshots/02-gameplay-start.png` | Spawn rooftop at mission start |
-| `screenshots/03-swing.png` | Web-swinging across the skyline |
-| `screenshots/04-hive-approach.png` | Approaching a shielded hive |
-| `screenshots/05-hive-strike.png` | Mid web-strike on a drone |
-| `screenshots/06-hive-destroyed.png` | Hive purged |
-| `screenshots/07-boss-emerges.png` | Carnage Titan rises in Central Park |
-| `screenshots/08-boss-fight.png` | Boss fight with boss health bar |
-| `screenshots/09-boss-phase2.png` | Enraged phase two projectile volley |
-| `screenshots/10-boss-explosion.png` | Final blow |
-| `screenshots/11-victory.png` | Victory screen and rank |
-| `screenshots/12-pause.png` | Pause overlay |
-| `screenshots/13-mobile-menu.png` … `16-mobile-pause.png` | 390×844 touch layout and controls |
-| `screenshots/auto/city-street.png`, `city-skyline.png`, `city-park.png` | Automated smoke-test city captures (street canyon, skyline, Central Park) |
+| `screenshots/03-city-aerial.png` | Daytime Manhattan from above — hives, rooftops and skyline |
+| `screenshots/04-central-park.png` | Central Park arena from above |
+| `screenshots/05-hero.png` | Hero close-up at the park entrance |
+| `screenshots/06-hive.png` | Approaching a shielded symbiote hive |
+| `screenshots/07-boss.png` | Carnage Titan boss fight |
 
+Additional verification captures live in `screenshots/auto/`.
 ---
 
 <!-- omgithub:readme:start -->
