@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <meta name="theme-color" content="#080d1b" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="description" content="Avengers: World Protocol — a 3D open-world superhero action game with 12 playable Avengers and 48 powers, built for mobile and desktop." />
+    <title>Avengers: World Protocol — 3D Open World</title>
+    <script type="module" crossorigin src="./assets/index-5nbCENFx.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-Blm5782b.css">
+  </head>
+  <body>
+    <!-- ICON SPRITE -->
+    <svg xmlns="http://www.w3.org/2000/svg" style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true">
+      <defs>
+        <!-- Hero crests -->
+        <symbol id="i-ironman" viewBox="0 0 64 64"><path d="M14 8h36l7 15-4 17-10 13-11 6-11-6-10-13-4-17z"/><path d="M16 27l12 3v4H17zM48 27l-12 3v4h11z" fill="currentColor" stroke="none"/><path d="M32 33v8M23 46h18"/></symbol>
+        <symbol id="i-cap" viewBox="0 0 64 64"><circle cx="32" cy="32" r="25"/><circle cx="32" cy="32" r="18" stroke-width="1.6"/><path d="M32 19.5l3.8 7.7 8.5 1.2-6.2 6 1.5 8.5-7.6-4-7.6 4 1.5-8.5-6.2-6 8.5-1.2z" fill="currentColor" stroke="none"/></symbol>
+        <symbol id="i-thor" viewBox="0 0 64 64"><path d="M18 10h28l4 12-4 12H18l-4-12z"/><path d="M26 34v24M38 34v24M24 46h16M22 58h20"/><path d="M29 16l-3 6h5l-2 6 6-8h-5l2-4z" fill="currentColor" stroke="none" stroke-width="1"/></symbol>
+        <symbol id="i-hulk" viewBox="0 0 64 64"><path d="M17 32v-9a4.5 4.5 0 019 0v5-11a4.5 4.5 0 019 0v11-8a4.5 4.5 0 019 0v9a4.5 4.5 0 018 3v11c0 9-7 16-16 16h-6c-10 0-17-8-17-17v-6a4 4 0 013-4z"/><path d="M26 23v8M35 20v10M44 23v8M26 48h13"/></symbol>
+        <symbol id="i-widow" viewBox="0 0 64 64"><path d="M18 8h28M18 56h28"/><path d="M20 8c0 14 8 19 12 24-4 5-12 10-12 24M44 8c0 14-8 19-12 24 4 5 12 10 12 24"/><path d="M22 14h20M22 50h20" stroke-width="2"/></symbol>
+        <symbol id="i-hawkeye" viewBox="0 0 64 64"><circle cx="29" cy="35" r="21"/><circle cx="29" cy="35" r="11"/><circle cx="29" cy="35" r="2.6" fill="currentColor"/><path d="M30 34L57 7M46 7h11v11"/></symbol>
+        <symbol id="i-witch" viewBox="0 0 64 64"><path d="M32 7l22 13v24L32 57 10 44V20z"/><path d="M17 37c5-10 9 7 15-1s10 7 15-3M32 17v12M22 22l4 5M42 22l-4 5"/><circle cx="32" cy="38" r="2" fill="currentColor"/></symbol>
+        <symbol id="i-strange" viewBox="0 0 64 64"><circle cx="32" cy="32" r="25"/><circle cx="32" cy="32" r="19" stroke-width="1.4" stroke-dasharray="3 5"/><path d="M32 16c11 11 11 21 0 32-11-11-11-21 0-32z"/><circle cx="32" cy="32" r="4" fill="currentColor"/><path d="M32 3v8M32 53v8M3 32h8M53 32h8"/></symbol>
+        <symbol id="i-panther" viewBox="0 0 64 64"><path d="M14 17l5-11 8 9c3-1 7-1 10 0l8-9 5 11 4 15c-1 14-11 23-22 28-11-5-21-14-22-28z"/><path d="M19 28l10 3-8 6zM45 28l-10 3 8 6z" fill="currentColor" stroke="none"/><path d="M27 45h10M32 41v8"/></symbol>
+        <symbol id="i-spidey" viewBox="0 0 64 64"><circle cx="32" cy="32" r="25"/><path d="M32 7c-7 15-7 35 0 50M32 7c7 15 7 35 0 50M7 32c15-7 35-7 50 0M7 32c15 7 35 7 50 0"/><path d="M13 24c7 2 12 5 16 10-2 6-6 9-13 9-4-5-5-12-3-19zM51 24c-7 2-12 5-16 10 2 6 6 9 13 9 4-5 5-12 3-19z" fill="currentColor" stroke="none"/></symbol>
+        <symbol id="i-marvel" viewBox="0 0 64 64"><path d="M32 5l5 20 20 7-20 7-5 20-5-20-20-7 20-7z"/><path d="M15 15l10 17-10 17M49 15L39 32l10 17" stroke-width="3"/></symbol>
+        <symbol id="i-vision" viewBox="0 0 64 64"><path d="M32 6l20 18-20 34L12 24z"/><path d="M12 24h40M32 6L24 24l8 34 8-34 8-18"/></symbol>
+
+        <!-- Power + UI icons -->
+        <symbol id="i-bolt" viewBox="0 0 64 64"><path d="M37 5L15 36h14l-3 23 23-34H34z" fill="currentColor" stroke="none"/></symbol>
+        <symbol id="i-blast" viewBox="0 0 64 64"><circle cx="32" cy="32" r="9" fill="currentColor"/><path d="M32 5v10M32 49v10M5 32h10M49 32h10M13 13l7 7M44 44l7 7M51 13l-7 7M20 44l-7 7"/></symbol>
+        <symbol id="i-beam" viewBox="0 0 64 64"><path d="M5 32h40M33 20l13 12-13 12"/><path d="M12 23l-6 9 6 9M46 20l8 12-8 12" stroke-width="2" opacity=".65"/></symbol>
+        <symbol id="i-rocket" viewBox="0 0 64 64"><path d="M32 5c10 8 14 20 11 33l-11-5-11 5C18 25 22 13 32 5z"/><circle cx="32" cy="23" r="4.5"/><path d="M21 40l-7 13 11-6M43 40l7 13-11-6M28 48l4 10 4-10"/></symbol>
+        <symbol id="i-shield" viewBox="0 0 64 64"><path d="M32 6l20 7v17c0 14-10 24-20 29-10-5-20-15-20-29V13z"/><path d="M32 18l4 8 9 1-7 6 2 9-8-5-8 5 2-9-7-6 9-1z" fill="currentColor" stroke="none" stroke-width="1"/></symbol>
+        <symbol id="i-dash" viewBox="0 0 64 64"><path d="M20 16l14 16-14 16M36 16l14 16-14 16"/><path d="M6 24h6M6 40h6" stroke-width="3"/></symbol>
+        <symbol id="i-leap" viewBox="0 0 64 64"><path d="M10 52c3-22 16-34 40-39M36 9l15 3-5 15"/><path d="M7 58h34" stroke-width="3"/></symbol>
+        <symbol id="i-slam" viewBox="0 0 64 64"><path d="M32 5v33M20 26l12 13 12-13"/><path d="M10 47c12 11 32 11 44 0M17 42c8 7 22 7 30 0"/></symbol>
+        <symbol id="i-spin" viewBox="0 0 64 64"><path d="M52 17A23 23 0 1 0 55 38"/><path d="M53 5v13H40"/><circle cx="32" cy="32" r="5" fill="currentColor"/></symbol>
+        <symbol id="i-clap" viewBox="0 0 64 64"><circle cx="13" cy="32" r="5" fill="currentColor"/><path d="M25 19a18 18 0 010 26M35 12a28 28 0 010 40M45 6a38 38 0 010 52" stroke-width="3"/></symbol>
+        <symbol id="i-web" viewBox="0 0 64 64"><path d="M8 8l48 10M8 8l44 27M8 8l28 48M8 8l40 0M8 8l0 40"/><path d="M24 10q10 9 8 20M18 23q14 3 23 9M15 34q11 8 21 8" stroke-width="2"/></symbol>
+        <symbol id="i-grapple" viewBox="0 0 64 64"><circle cx="32" cy="10" r="6"/><path d="M32 16v40M32 56c-11 0-19-7-20-17M32 56c11 0 19-7 20-17M20 22l12-6 12 6"/></symbol>
+        <symbol id="i-portal" viewBox="0 0 64 64"><circle cx="32" cy="32" r="24" stroke-dasharray="12 5"/><circle cx="32" cy="32" r="14" stroke-dasharray="7 5"/><circle cx="32" cy="32" r="4" fill="currentColor"/><path d="M32 2v6M32 56v6M2 32h6M56 32h6M11 11l4 4M49 49l4 4M53 11l-4 4M15 49l-4 4"/></symbol>
+        <symbol id="i-orb" viewBox="0 0 64 64"><circle cx="32" cy="32" r="13"/><ellipse cx="32" cy="32" rx="27" ry="10" transform="rotate(-25 32 32)"/><circle cx="32" cy="32" r="4" fill="currentColor"/><circle cx="53" cy="19" r="2.5" fill="currentColor"/></symbol>
+        <symbol id="i-hex" viewBox="0 0 64 64"><path d="M32 5l23 13v28L32 59 9 46V18z"/><path d="M32 17l12 7v15l-12 8-12-8V24z" fill="currentColor" fill-opacity=".2"/><path d="M32 24v16M24 28l16 8M40 28l-16 8"/></symbol>
+        <symbol id="i-telekinesis" viewBox="0 0 64 64"><path d="M32 34V8M23 16l9-9 9 9"/><path d="M12 46c12-9 28-9 40 0M19 39c8-5 18-5 26 0M8 54c15-10 33-10 48 0"/><circle cx="32" cy="30" r="3" fill="currentColor"/></symbol>
+        <symbol id="i-eye" viewBox="0 0 64 64"><path d="M5 32c8-13 17-19 27-19s19 6 27 19c-8 13-17 19-27 19S13 45 5 32z"/><circle cx="32" cy="32" r="10"/><circle cx="32" cy="32" r="4" fill="currentColor"/></symbol>
+        <symbol id="i-arrow" viewBox="0 0 64 64"><path d="M10 54L54 10M42 10h12v12"/><path d="M10 54l5-15M10 54l15-5M28 36l8 8M19 45l8 8" stroke-width="2.2"/></symbol>
+        <symbol id="i-arrows" viewBox="0 0 64 64"><path d="M8 52L46 8M36 8h10v10M22 52L56 22M46 22h10v10M8 34l28-8M36 26l-8 8" stroke-width="2.8"/></symbol>
+        <symbol id="i-rain" viewBox="0 0 64 64"><path d="M16 28a10 10 0 012-19 14 14 0 0127 2 9 9 0 011 17z"/><path d="M18 38l-5 12M30 38l-5 12M42 38l-5 12M52 38l-5 12" stroke-width="3"/></symbol>
+        <symbol id="i-claw" viewBox="0 0 64 64"><path d="M10 50L42 10M22 56L54 16M6 34L28 8"/><path d="M42 10l6-4M54 16l6-4" stroke-width="2"/></symbol>
+        <symbol id="i-pulse" viewBox="0 0 64 64"><circle cx="32" cy="32" r="25" stroke-dasharray="14 6"/><circle cx="32" cy="32" r="16"/><path d="M34 20l-8 14h7l-3 11 10-15h-7z" fill="currentColor" stroke="none"/></symbol>
+        <symbol id="i-fist" viewBox="0 0 64 64"><path d="M12 30a8 8 0 0116 0v-6a8 8 0 0116 0v6a8 8 0 0116 0v14c0 10-8 16-18 16H28c-9 0-16-7-16-16z"/><path d="M28 24v8M44 24v8M20 42h26"/></symbol>
+        <symbol id="i-phase" viewBox="0 0 64 64"><path d="M6 22c8-12 16 12 26 0s16 12 26 0M6 42c8-12 16 12 26 0s16 12 26 0"/><path d="M14 12l6 6M44 46l6 6" stroke-width="2" stroke-dasharray="3 4"/></symbol>
+        <symbol id="i-star" viewBox="0 0 64 64"><path d="M32 5l8.8 17.8L60 25.6 46 39.2l3.4 20L32 49.8 14.6 59.2 18 39.2 4 25.6l19.2-2.8z"/></symbol>
+        <symbol id="i-binary" viewBox="0 0 64 64"><path d="M32 4l6 16 16 6-16 6-6 16-6-16-16-6 16-6z" fill="currentColor" stroke="none"/><path d="M53 6l2 6 6 2-6 2-2 6-2-6-6-2 6-2zM10 44l1.5 4.5L16 50l-4.5 1.5L10 56l-1.5-4.5L4 50l4.5-1.5z" fill="currentColor" stroke="none"/></symbol>
+        <symbol id="i-gem" viewBox="0 0 64 64"><path d="M20 8h24l14 16-26 34L6 24z"/><path d="M6 24h52M20 8l12 50 12-50M32 8v50"/><path d="M32 25l5 7-5 9-5-9z" fill="currentColor" stroke="none"/></symbol>
+        <symbol id="i-solar" viewBox="0 0 64 64"><circle cx="32" cy="32" r="11" fill="currentColor"/><path d="M32 4v11M32 49v11M4 32h11M49 32h11M12 12l8 8M44 44l8 8M52 12l-8 8M20 44l-8 8"/></symbol>
+        <symbol id="i-mystic" viewBox="0 0 64 64"><circle cx="32" cy="32" r="22" stroke-dasharray="4 5"/><path d="M32 10l8 22-8 22-8-22z"/><circle cx="32" cy="32" r="4" fill="currentColor"/><path d="M32 2v6M32 56v6M2 32h6M56 32h6"/></symbol>
+        <symbol id="i-chaos" viewBox="0 0 64 64"><path d="M48 14A23 23 0 1 0 54 38M48 14c-10 2-15 9-14 16 1 8 9 9 12 3 2-5-3-9-8-6"/><circle cx="42" cy="50" r="2.5" fill="currentColor"/></symbol>
+        <symbol id="i-storm" viewBox="0 0 64 64"><path d="M16 30a10 10 0 012-19 14 14 0 0127 2 9 9 0 011 17z"/><path d="M34 32l-9 15h9l-4 13 13-19h-9l5-9z" fill="currentColor" stroke="none"/></symbol>
+        <symbol id="i-chain" viewBox="0 0 64 64"><path d="M27 37l10-10M22 42l-5 5a10 10 0 01-14-14l10-10a10 10 0 0114 0M42 22l5-5a10 10 0 0114 14l-10 10a10 10 0 01-14 0"/><path d="M39 45l-5 4M18 43l-4 5" stroke-width="2" opacity=".6"/></symbol>
+        <symbol id="i-zap" viewBox="0 0 64 64"><circle cx="32" cy="32" r="25" stroke-dasharray="10 5"/><path d="M36 12L20 35h10l-3 17 17-24H34z" fill="currentColor" stroke="none"/></symbol>
+        <symbol id="i-spark" viewBox="0 0 64 64"><path d="M32 4l6 20 20 8-20 6-6 22-6-22-20-6 20-8z"/><path d="M51 8l2 6 6 2-6 2-2 6-2-6-6-2 6-2zM10 44l1.5 4.5L16 50l-4.5 1.5L10 56l-1.5-4.5L4 50l4.5-1.5z" fill="currentColor" stroke="none"/></symbol>
+        <symbol id="i-blink" viewBox="0 0 64 64"><circle cx="22" cy="34" r="15" stroke-dasharray="6 4"/><circle cx="42" cy="30" r="15" stroke-dasharray="6 4"/><path d="M20 31l9-7M36 27l9 7" stroke-width="3"/><circle cx="32" cy="34" r="3" fill="currentColor"/></symbol>
+        <symbol id="i-swing" viewBox="0 0 64 64"><path d="M12 6c4 24 18 38 42 42"/><path d="M54 48l6 0 0 6" stroke-width="3"/><circle cx="29" cy="35" r="5" fill="currentColor"/><path d="M29 40v10M23 45l6-5 7 4M23 56l6-6 7 6" stroke-width="3"/></symbol>
+        <symbol id="i-webbomb" viewBox="0 0 64 64"><circle cx="32" cy="32" r="24"/><path d="M32 8v48M8 32h48M15 15l34 34M49 15L15 49" stroke-width="2"/><circle cx="32" cy="32" r="10"/></symbol>
+        <symbol id="i-punch" viewBox="0 0 64 64"><path d="M20 30a6 6 0 0112 0v-6a6 6 0 0112 0v3a6 6 0 0110 5v10c0 9-7 15-16 15h-5c-8 0-14-5-17-11l-6-10a5 5 0 018-6z"/><path d="M13 14l-6-6M25 10V2M8 30H1" stroke-width="3"/></symbol>
+        <symbol id="i-attack" viewBox="0 0 64 64"><path d="M32 4l7 18 18-6-12 14 17 9-21 1 2 20-11-16-11 16 2-20-21-1 17-9L7 16l18 6z" fill="currentColor" stroke="none"/></symbol>
+        <symbol id="i-jump" viewBox="0 0 64 64"><path d="M32 42V10M20 22l12-12 12 12"/><path d="M10 42c10 5 34 5 44 0M8 53h48" stroke-width="3"/></symbol>
+        <symbol id="i-fly" viewBox="0 0 64 64"><path d="M32 34C22 16 9 10 4 13c1 14 11 25 28 28M32 34c10-18 23-24 28-21-1 14-11 25-28 28"/><path d="M32 32v26M24 50l8 8 8-8"/></symbol>
+        <symbol id="i-down" viewBox="0 0 64 64"><path d="M32 10v32M20 36l12 12 12-12"/><path d="M12 56h40" stroke-width="3"/></symbol>
+        <symbol id="i-pause" viewBox="0 0 64 64"><rect x="15" y="10" width="12" height="44" rx="3" fill="currentColor" stroke="none"/><rect x="37" y="10" width="12" height="44" rx="3" fill="currentColor" stroke="none"/></symbol>
+        <symbol id="i-sound" viewBox="0 0 64 64"><path d="M8 24h11l13-10v36L19 40H8z" fill="currentColor" stroke="none"/><path d="M40 22c7 6 7 14 0 20M46 14c12 10 12 26 0 36"/></symbol>
+        <symbol id="i-mute" viewBox="0 0 64 64"><path d="M8 24h11l13-10v36L19 40H8z" fill="currentColor" stroke="none"/><path d="M41 24l14 16M55 24L41 40"/></symbol>
+        <symbol id="i-pin" viewBox="0 0 64 64"><path d="M32 58s20-19 20-34a20 20 0 10-40 0c0 15 20 34 20 34z"/><circle cx="32" cy="24" r="7"/></symbol>
+        <symbol id="i-close" viewBox="0 0 64 64"><path d="M14 14l36 36M50 14L14 50"/></symbol>
+        <symbol id="i-arrow-right" viewBox="0 0 64 64"><path d="M8 32h46M36 14l18 18-18 18"/></symbol>
+        <symbol id="i-target" viewBox="0 0 64 64"><circle cx="32" cy="32" r="23"/><circle cx="32" cy="32" r="12"/><circle cx="32" cy="32" r="3" fill="currentColor"/><path d="M32 2v12M32 50v12M2 32h12M50 32h12"/></symbol>
+        <symbol id="i-chevron" viewBox="0 0 64 64"><path d="M20 8l24 24-24 24"/></symbol>
+        <symbol id="i-refresh" viewBox="0 0 64 64"><path d="M54 24A24 24 0 1 0 55 40M54 8v17H37"/></symbol>
+      </defs>
+    </svg>
+
+    <div id="app">
+      <div id="stage"></div>
+      <div id="vignette"></div>
+      <div id="vigilante"></div>
+      <div id="flash"></div>
+      <div id="dmg-layer"></div>
+
+      <!-- ============ HUD ============ -->
+      <div id="hud" class="hidden" aria-live="off">
+        <div id="hud-top">
+          <div class="status-panel glass">
+            <div class="minimap-wrap">
+              <canvas id="minimap" width="320" height="320" aria-label="City minimap"></canvas>
+              <span class="mm-north">N</span>
+              <div class="mm-ring"></div>
+            </div>
+            <div class="status-info">
+              <div class="loc-row"><svg><use href="#i-pin"/></svg><span id="loc-name">Avengers Plaza</span></div>
+              <div class="hp-row">
+                <div class="hp-track"><div id="hp-fill"></div><div class="hp-shine"></div></div>
+                <span id="hp-text">150</span>
+              </div>
+              <div class="xp-row">
+                <span id="lvl-text">LV 1</span>
+                <div class="xp-track"><div id="xp-fill"></div></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="objective glass">
+            <div class="obj-kicker"><span class="pulse-dot"></span> <span id="obj-kicker">PRIORITY INCIDENT</span> <span id="obj-dist">0m</span></div>
+            <div class="obj-title" id="obj-title">ULTRON INCURSION</div>
+            <div class="obj-sub"><span id="obj-desc">Neutralize the Ultron squad</span><b id="obj-count">0 / 6</b></div>
+            <div class="obj-track"><div id="obj-fill"></div></div>
+            <div class="obj-meta">
+              <span class="obj-cache"><svg><use href="#i-gem"/></svg><span id="cache-count">0 / 32</span> CACHES</span>
+              <span class="obj-score">SCORE <b id="score-text">000000</b></span>
+            </div>
+          </div>
+
+          <div class="hero-chip-wrap">
+            <button id="btn-switch" class="hero-chip glass" aria-label="Switch hero">
+              <span class="crest" id="hud-crest"></span>
+              <span class="hero-chip-text">
+                <b id="hud-hero-name">IRON MAN</b>
+                <small id="hud-hero-role">TECH · FLIGHT</small>
+              </span>
+              <span class="key-chip">TAB</span>
+            </button>
+            <button id="btn-pause" class="icon-btn glass" aria-label="Pause menu">
+              <svg><use href="#i-pause"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <div id="combo"><span id="combo-num">0</span><small>HIT COMBO</small></div>
+        <div id="threat-indicator"><span></span><span></span><span></span></div>
+
+        <!-- Joystick -->
+        <div id="joystick" aria-label="Movement joystick">
+          <div class="joy-arrows"><i></i><i></i><i></i><i></i></div>
+          <div id="joy-knob">
+            <svg><use href="#i-chevron"/></svg>
+          </div>
+          <span class="joy-label">MOVE</span>
+        </div>
+
+        <!-- Action cluster -->
+        <div id="actions" aria-label="Combat controls">
+          <button class="abtn ab-ult" id="btn-ult" data-slot="3" aria-label="Ultimate power">
+            <span class="ult-ring"></span>
+            <svg class="ab-ico"><use href="#i-rocket"/></svg>
+            <span class="ab-short">HOUSE PARTY</span>
+            <span class="ab-key">F</span>
+            <span class="ult-pct" id="ult-pct">35%</span>
+          </button>
+          <button class="abtn ab-p3" id="btn-p3" data-slot="2" aria-label="Power 3">
+            <svg class="ab-ico"><use href="#i-rocket"/></svg>
+            <span class="ab-short">MISSILES</span>
+            <span class="ab-key">R</span>
+            <i class="cd"></i>
+            <span class="cd-num"></span>
+          </button>
+          <button class="abtn ab-p2" id="btn-p2" data-slot="1" aria-label="Power 2">
+            <svg class="ab-ico"><use href="#i-beam"/></svg>
+            <span class="ab-short">UNIBEAM</span>
+            <span class="ab-key">E</span>
+            <i class="cd"></i>
+            <span class="cd-num"></span>
+          </button>
+          <button class="abtn ab-p1" id="btn-p1" data-slot="0" aria-label="Power 1">
+            <svg class="ab-ico"><use href="#i-blast"/></svg>
+            <span class="ab-short">BARRAGE</span>
+            <span class="ab-key">Q</span>
+            <i class="cd"></i>
+            <span class="cd-num"></span>
+          </button>
+          <button class="abtn ab-fly" id="btn-fly" aria-label="Toggle flight">
+            <svg class="ab-ico"><use href="#i-fly"/></svg>
+            <span class="ab-short">FLIGHT</span>
+            <span class="ab-key">X</span>
+          </button>
+          <button class="abtn ab-dash" id="btn-dash" aria-label="Dodge dash">
+            <svg class="ab-ico"><use href="#i-dash"/></svg>
+            <span class="ab-short" id="dash-label">DASH</span>
+            <span class="ab-key">SHIFT</span>
+          </button>
+          <button class="abtn ab-jump" id="btn-jump" aria-label="Jump or ascend">
+            <svg class="ab-ico"><use href="#i-jump"/></svg>
+            <span class="ab-short" id="jump-label">JUMP</span>
+          </button>
+          <button class="abtn ab-attack" id="btn-attack" aria-label="Basic attack">
+            <svg class="ab-ico"><use href="#i-attack"/></svg>
+            <span class="ab-short" id="attack-label">BLAST</span>
+          </button>
+        </div>
+
+        <div id="hint" class="hint">
+          <span class="hint-desktop"><b>WASD</b> move · <b>Drag</b> look · <b>J / Click</b> attack · <b>Space</b> jump · <b>X</b> flight · <b>Q E R</b> powers · <b>F</b> ultimate · <b>Tab</b> switch</span>
+          <span class="hint-mobile"><b>Left stick</b> move · <b>Drag screen</b> to look · tap powers to fight</span>
+        </div>
+        <div id="flight-readout" class="hidden"><svg><use href="#i-fly"/></svg><span>FLIGHT MODE</span><small>Tap JUMP to ascend · DASH to descend</small></div>
+      </div>
+
+      <!-- ============ TOASTS ============ -->
+      <div id="toasts"></div>
+
+      <!-- ============ MAIN MENU ============ -->
+      <div id="menu">
+        <div class="menu-shade"></div>
+        <header class="menu-top">
+          <div class="brand">
+            <span class="brand-mark"><svg><use href="#i-cap"/></svg></span>
+            <span class="brand-text">AVENGERS <em>INITIATIVE</em></span>
+          </div>
+          <div class="menu-top-right">
+            <button id="btn-sound-menu" class="icon-btn glass" aria-label="Toggle sound"><svg><use href="#i-sound"/></svg></button>
+            <span class="menu-badge">OPEN WORLD · MOBILE READY</span>
+          </div>
+        </header>
+
+        <div class="menu-content">
+          <div class="menu-kicker"><span></span> EARTH'S MIGHTIEST PROTECTORS</div>
+          <h1 class="menu-title">
+            <span class="title-main">AVENGERS</span>
+            <span class="title-sub">WORLD PROTOCOL</span>
+          </h1>
+          <p class="menu-desc">The city is under siege. Suit up as twelve legends, unleash every signature power, and defend the streets of New York as only Earth's Mightiest can.</p>
+          <div class="menu-actions">
+            <button id="btn-play" class="btn-primary" aria-label="Play">
+              <span>PLAY</span>
+              <svg><use href="#i-arrow-right"/></svg>
+            </button>
+            <button id="btn-roster-menu" class="btn-ghost"><svg><use href="#i-cap"/></svg><span>HEROES</span></button>
+            <button id="btn-how" class="btn-ghost"><svg><use href="#i-target"/></svg><span>CONTROLS</span></button>
+          </div>
+          <div class="menu-stats">
+            <div><b>12</b><span>LEGENDARY HEROES</span></div>
+            <i></i>
+            <div><b>48</b><span>UNIQUE POWERS</span></div>
+            <i></i>
+            <div><b>1</b><span>OPEN CITY</span></div>
+          </div>
+        </div>
+
+        <div class="menu-roster-preview" id="menu-roster-preview" aria-label="Hero roster preview"></div>
+
+        <div class="how-panel glass hidden" id="how-panel">
+          <button class="how-close" id="btn-how-close" aria-label="Close controls"><svg><use href="#i-close"/></svg></button>
+          <h3>FIELD MANUAL</h3>
+          <div class="how-grid">
+            <div>
+              <h4>MOBILE</h4>
+              <p><b>Left stick</b> — move</p>
+              <p><b>Drag anywhere</b> — look around</p>
+              <p><b>ATTACK</b> — basic strike or blast</p>
+              <p><b>P1 · P2 · P3</b> — signature powers</p>
+              <p><b>ULT</b> — ultimate (charges in combat)</p>
+              <p><b>JUMP / FLY / DASH</b> — mobility</p>
+              <p><b>Crest (top right)</b> — switch Avenger</p>
+            </div>
+            <div>
+              <h4>DESKTOP</h4>
+              <p><b>WASD / Arrows</b> — move</p>
+              <p><b>Drag mouse / Wheel</b> — look / zoom</p>
+              <p><b>J or Left Click</b> — basic attack</p>
+              <p><b>Q · E · R</b> — signature powers</p>
+              <p><b>F</b> — ultimate power</p>
+              <p><b>Space</b> — jump / ascend · <b>Shift</b> — dash</p>
+              <p><b>X</b> — flight mode · <b>Tab</b> — switch hero</p>
+            </div>
+          </div>
+          <p class="how-tip">Clear priority incidents, recover 32 hidden tech caches, and switch heroes freely mid-fight. Flying heroes can toggle flight with the FLIGHT button.</p>
+        </div>
+
+        <footer class="menu-footer">
+          <span>FAN-MADE 3D ACTION EXPERIENCE · BUILT WITH THREE.JS</span>
+          <span class="menu-footer-right"><kbd>ENTER</kbd> TO ASSEMBLE</span>
+        </footer>
+      </div>
+
+      <!-- ============ ROSTER OVERLAY ============ -->
+      <div id="roster" class="overlay hidden" role="dialog" aria-label="Hero roster">
+        <div class="roster-panel glass">
+          <header class="roster-head">
+            <div>
+              <div class="kicker">AVENGERS DATABASE // 12 ACTIVE</div>
+              <h2>CHOOSE YOUR <span>LEGEND</span></h2>
+            </div>
+            <button id="roster-close" class="icon-btn glass" aria-label="Close roster"><svg><use href="#i-close"/></svg></button>
+          </header>
+          <div class="roster-body">
+            <div class="roster-grid" id="roster-grid"></div>
+            <aside class="hero-detail" id="hero-detail">
+              <div class="detail-top">
+                <span class="crest detail-crest" id="detail-crest"></span>
+                <div>
+                  <div class="detail-alias" id="detail-alias">TONY STARK</div>
+                  <div class="detail-name" id="detail-name">IRON MAN</div>
+                  <div class="detail-role" id="detail-role">TECH · FLIGHT</div>
+                </div>
+              </div>
+              <p class="detail-desc" id="detail-desc"></p>
+              <div class="detail-stats" id="detail-stats"></div>
+              <div class="detail-powers" id="detail-powers"></div>
+              <button id="btn-deploy" class="btn-primary btn-deploy"><span>DEPLOY HERO</span><svg><use href="#i-arrow-right"/></svg></button>
+            </aside>
+          </div>
+        </div>
+      </div>
+
+      <!-- ============ PAUSE OVERLAY ============ -->
+      <div id="pause" class="overlay hidden" role="dialog" aria-label="Pause menu">
+        <div class="pause-panel glass">
+          <div class="kicker">MISSION ON HOLD</div>
+          <h2>PAUSED</h2>
+          <div class="pause-hero">
+            <span class="crest" id="pause-crest"></span>
+            <div><b id="pause-hero-name">IRON MAN</b><small id="pause-hero-role">TECH · FLIGHT</small></div>
+          </div>
+          <button id="btn-resume" class="btn-primary"><span>RESUME</span><svg><use href="#i-arrow-right"/></svg></button>
+          <button id="btn-pause-roster" class="btn-ghost"><svg><use href="#i-cap"/></svg><span>SWITCH HERO</span></button>
+          <button id="btn-pause-sound" class="btn-ghost"><svg><use href="#i-sound"/></svg><span>SOUND: ON</span></button>
+          <button id="btn-pause-menu" class="btn-ghost"><svg><use href="#i-close"/></svg><span>QUIT TO TITLE</span></button>
+          <p class="pause-tip">Tip: switching heroes mid-fight is instant and grants a brief moment of invulnerability.</p>
+        </div>
+      </div>
+
+      <!-- ============ LOADER ============ -->
+      <div id="loader">
+        <div class="loader-mark"><svg><use href="#i-cap"/></svg></div>
+        <div class="loader-title">AVENGERS <span>WORLD PROTOCOL</span></div>
+        <div class="loader-bar"><i id="loader-fill"></i></div>
+        <div class="loader-sub" id="loader-sub">INITIALIZING NEW YORK…</div>
+      </div>
+    </div>
+  </body>
+</html>
